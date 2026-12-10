@@ -141,6 +141,9 @@ int main(int argc, char **argv)
     tap("Done");
     run(3);
     dump("12_spectrum_with_reminder");
+    swipe_left();
+    dump("12b_walnut_with_reminder");  // 5:00 and 6:30 labels stagger
+    swipe_right();
 
     // Re-open it from settings and tap the saved one to delete it.
     swipe_up();

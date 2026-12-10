@@ -6,7 +6,10 @@
 
 enum {
     left = 120, span_w = 1680, start_min = 6 * 60, end_min = 24 * 60,
-    section_top = 112, dot_y = 221, num_bottom = 330, event_top = 360, pin_top = 28,
+    section_top = 112, dot_y = 221, num_bottom = 330, event_top = 350, pin_top = 28,
+    // Reminder labels: two rows, so labels for nearby times stagger instead of overlapping.
+    label_top = event_top + 18, row_h = 24, row_count = 2, label_gap = 20,
+    right_edge = ui_width - 24,
 };
 enum { wood = 0x3A2618, cream = 0xEFE3CC, pin_c = 0xEADBC0, brass = 0xC9A46A,
        tan = 0xD9BF8F, medal = 0x1F4E79, glow = 0xFFF6E6 };
@@ -82,19 +85,42 @@ static void update(int minute, int second, bool changed)
             int x = x_for(ev[i]->start);
             ev_mark[i] = ui_box(ev_layer, x, event_top, 2, 14, brass, 0);
             ev_label[i] = ui_label(ev_layer, &font_jost_19, tan, 1, "");
-            lv_obj_set_pos(ev_label[i], x, event_top + 20);
         }
         built_version = events_version;
         built_day = day;
     }
+    // Each label takes the first row where it clears the label before it.
+    // If neither row has room, the earlier label is cut short with dots.
+    int row_end[row_count], row_x[row_count];
+    lv_obj_t *row_last[row_count];
+    for (int k = 0; k < row_count; ++k) { row_end[k] = row_x[k] = 0; row_last[k] = NULL; }
     for (int i = 0; i < n; ++i) {
         if (!ev_mark[i]) continue;
         lv_opa_t o = ev[i]->start < minute ? 102 : LV_OPA_COVER;
         ui_set_opa(ev_mark[i], o);
         ui_set_opa(ev_label[i], o);
-        char t[8];  // re-label in case 12/24-hour changed
-        lv_label_set_text_fmt(ev_label[i], "%s %s", clock_format(ev[i]->start, t, sizeof t),
-                              ev[i]->title);
+        char t[8], text[48];  // re-label in case 12/24-hour changed
+        snprintf(text, sizeof text, "%s %s", clock_format(ev[i]->start, t, sizeof t), ev[i]->title);
+        lv_label_set_long_mode(ev_label[i], LV_LABEL_LONG_MODE_WRAP);
+        lv_obj_set_width(ev_label[i], LV_SIZE_CONTENT);
+        lv_label_set_text(ev_label[i], text);
+
+        int w = ui_text_width(ev_label[i], text);
+        int x = x_for(ev[i]->start);
+        if (x + w > right_edge) x = right_edge - w;  // keep late labels on screen
+        int row = -1;
+        for (int k = 0; k < row_count && row < 0; ++k)
+            if (!row_last[k] || x >= row_end[k] + label_gap) row = k;
+        if (row < 0) {
+            row = row_end[1] < row_end[0];
+            int room = x - label_gap - row_x[row];
+            lv_label_set_long_mode(row_last[row], LV_LABEL_LONG_MODE_DOTS);
+            lv_obj_set_width(row_last[row], room > 0 ? room : 0);
+        }
+        lv_obj_set_pos(ev_label[i], x, label_top + row * row_h);
+        row_end[row] = x + w;
+        row_x[row] = x;
+        row_last[row] = ev_label[i];
     }
 
     int part = minute < 720 ? 0 : minute < 1080 ? 1 : 2;
