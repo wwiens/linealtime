@@ -13,6 +13,7 @@ enum { ui_width = 1920, ui_height = 480 };
 extern const bool clock_manual;
 void clock_init(int64_t (*uptime_seconds)(void));
 void clock_set(int minute_of_day, int weekday);   // seconds restart at :00
+void clock_set_exact(int second_of_day, int weekday);  // e.g. from network time
 bool clock_is_set(void);
 int clock_minute(void);              // 0..1439
 int clock_second(void);              // 0..59

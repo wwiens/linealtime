@@ -1,0 +1,27 @@
+menu "Clockline"
+
+    config CLOCKLINE_WIFI_SSID
+        string "Wi-Fi network name"
+        default ""
+        help
+            The 2.4 GHz network to join for network time. Leave empty to run
+            without Wi-Fi and set the time by hand.
+
+    config CLOCKLINE_WIFI_PASSWORD
+        string "Wi-Fi password"
+        default ""
+
+    config CLOCKLINE_TZ
+        string "Time zone (POSIX TZ string)"
+        default "UTC0"
+        help
+            For example "PST8PDT,M3.2.0,M11.1.0" for US Pacific,
+            "EST5EDT,M3.2.0,M11.1.0" for US Eastern or
+            "GMT0BST,M3.5.0/1,M10.5.0" for the UK. Daylight saving is
+            handled from the rules in the string.
+
+    config CLOCKLINE_NTP_SERVER
+        string "Network time server"
+        default "pool.ntp.org"
+
+endmenu

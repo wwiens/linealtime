@@ -3,6 +3,7 @@
 #include "esp_check.h"
 #include "esp_lv_adapter.h"
 #include "esp_timer.h"
+#include "net_time.h"
 #include "driver/i2c_master.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
@@ -10,6 +11,16 @@
 static int64_t uptime_seconds(void)
 {
     return esp_timer_get_time() / 1000000;
+}
+
+// Copy network time into the clock: every second until the first sync, then
+// every minute, which also picks up daylight-saving changes and timer drift.
+static void apply_net_time(lv_timer_t *t)
+{
+    int second, weekday;
+    if (!net_time_now(&second, &weekday)) return;
+    clock_set_exact(second, weekday);
+    lv_timer_set_period(t, 60000);
 }
 
 static void set_brightness(int percent)
@@ -59,6 +70,8 @@ void app_main(void)
     }
     ESP_ERROR_CHECK(esp_lv_adapter_lock(-1));
     ui_start(uptime_seconds, set_brightness);
+    lv_timer_create(apply_net_time, 1000, NULL);
     esp_lv_adapter_unlock();
     ESP_ERROR_CHECK(bsp_display_backlight_on());
+    net_time_start();
 }

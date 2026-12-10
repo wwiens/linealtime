@@ -3,7 +3,7 @@
 # The argument is the minute of day to set (885 = 2:45 PM).
 LV=../managed_components/lvgl__lvgl
 SRC=$(shell find $(LV)/src -name '*.c') $(wildcard ../main/*.c) $(wildcard ../main/fonts/*.c) host_main.c
-SRC:=$(filter-out ../main/main.c ../main/storage_nvs.c,$(SRC))
+SRC:=$(filter-out ../main/main.c ../main/storage_nvs.c ../main/net_time.c,$(SRC))
 OBJ=$(patsubst %.c,build/%.o,$(subst ../,,$(SRC)))
 CFLAGS=-O1 -I. -I$(LV) -I../main -DLV_CONF_INCLUDE_SIMPLE -Wall -Wno-unused-parameter
 preview: $(OBJ)

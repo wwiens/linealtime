@@ -24,6 +24,12 @@ void clock_set(int minute_of_day, int weekday)
     (void)weekday;
 }
 
+void clock_set_exact(int second_of_day, int weekday)
+{
+    (void)second_of_day;
+    (void)weekday;
+}
+
 bool clock_is_set(void)
 {
     return true;
@@ -54,12 +60,13 @@ int clock_weekday(void)
 }
 
 #else
-// ESP32: time and weekday are set by hand and advanced from a monotonic timer.
+// ESP32: time and weekday are set by hand or from network time, and advanced
+// from a monotonic timer in between.
 const bool clock_manual = true;
 
 static int64_t (*uptime)(void);
 static int64_t start_uptime;
-static int start_minute, start_weekday;
+static int start_second, start_weekday;
 static bool is_set;
 
 void clock_init(int64_t (*uptime_seconds)(void))
@@ -68,12 +75,17 @@ void clock_init(int64_t (*uptime_seconds)(void))
     start_uptime = uptime();
 }
 
-void clock_set(int minute_of_day, int weekday)
+void clock_set_exact(int second_of_day, int weekday)
 {
-    start_minute = ((minute_of_day % 1440) + 1440) % 1440;
+    start_second = ((second_of_day % 86400) + 86400) % 86400;
     start_weekday = ((weekday % 7) + 7) % 7;
     start_uptime = uptime();
     is_set = true;
+}
+
+void clock_set(int minute_of_day, int weekday)
+{
+    clock_set_exact((((minute_of_day % 1440) + 1440) % 1440) * 60, weekday);
 }
 
 bool clock_is_set(void)
@@ -83,7 +95,7 @@ bool clock_is_set(void)
 
 static int64_t seconds_since_set_midnight(void)
 {
-    return start_minute * 60LL + (uptime() - start_uptime);
+    return start_second + (uptime() - start_uptime);
 }
 
 int clock_minute(void)

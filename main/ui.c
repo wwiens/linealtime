@@ -20,6 +20,7 @@ enum { idle_ms = 60000 };  // settings, and day faces at night, give up after th
 static lv_obj_t *banner, *banner_dot, *banner_text;
 static lv_timer_t *banner_timer;
 static void (*brightness)(int percent);
+static bool boot_picker;  // the untouched first-boot time picker is showing
 static int current_brightness = -1, alerted_stamp = -1, alarm_stamp = -1;
 
 static void set_brightness(int percent)
@@ -97,6 +98,10 @@ static void tick(lv_timer_t *timer)
 {
     (void)timer;
     if (!clock_is_set()) return;
+    if (boot_picker) {  // network time arrived while the boot picker was up
+        boot_picker = false;
+        go_home();
+    }
     int minute = clock_minute(), day = clock_weekday();
     events_tick(day, minute);
     check_alerts(day, minute);
@@ -211,6 +216,7 @@ static void build_banner(void)
 static void screen_done(bool saved)
 {
     (void)saved;
+    boot_picker = false;
     if (back_to_settings) {
         open_settings();
         return;
@@ -248,7 +254,10 @@ void ui_start(int64_t (*uptime_seconds)(void), void (*set_brightness_fn)(int per
 
     active = 0;
     // A fresh boot on the ESP32 has no time yet: start in the picker.
-    if (clock_manual) set_time_open(false);
+    if (clock_manual && !clock_is_set()) {
+        set_time_open(false);
+        boot_picker = true;
+    }
     else go_home();
     lv_timer_create(tick, 250, NULL);
     tick(NULL);
