@@ -48,6 +48,39 @@ void settings_save(void);
 bool storage_load(const char *key, void *buf, size_t size);
 void storage_save(const char *key, const void *buf, size_t size);
 
+// ---- Wi-Fi (net_time.c on the board, net_stub.c in the preview and on the Pi) --
+// net_supported is false on the Pi, which uses the system's own Wi-Fi and time.
+enum { net_none, net_connecting, net_connected, net_offline,
+       net_bad_password, net_not_found, net_failed };
+typedef struct {
+    char ssid[33];
+    int8_t rssi;     // dBm
+    bool secure;
+} net_ap_t;
+enum { net_ap_max = 24 };
+extern const bool net_supported;
+void net_start(void);
+bool net_has_saved(void);
+const char *net_saved_ssid(void);
+int net_status(void);
+void net_scan(void);                              // starts a scan
+int net_scan_results(net_ap_t *out, int max);     // -1 while scanning, strongest first
+void net_join(const char *ssid, const char *password);  // saved once it works
+void net_forget(void);
+// Once network time has arrived: local time of day and weekday (0 = Monday).
+bool net_time_now(int *second_of_day, int *weekday);
+
+// ---- Time zones (timezones.c) ------------------------------------------------
+typedef struct {
+    const char *name, *places, *posix;
+} tz_zone_t;
+enum { tz_count = 20 };
+extern const tz_zone_t tz_zones[tz_count];
+void tz_load(void);
+bool tz_chosen(void);
+int tz_current(void);                // index into tz_zones
+void tz_choose(int index);           // saves and applies it
+
 // ---- Events and reminders (events.c) ----------------------------------------
 enum { alert_none, alert_at_start, alert_10_min };
 enum { days_all = 0x7F, days_weekdays = 0x1F };
@@ -90,6 +123,10 @@ int ui_top_for_baseline(const lv_font_t *font, int baseline_y);
 int ui_baseline(const lv_font_t *font, int top);
 lv_color_t ui_hsl(int hue, int sat, int light);
 void ui_set_opa(lv_obj_t *obj, lv_opa_t opa);
+// Tablet-style keyboard (ui_keyboard.c) filling the screen below y, typing
+// into ta. Done sends LV_EVENT_READY to the keyboard.
+lv_obj_t *ui_keyboard_create(lv_obj_t *parent, lv_obj_t *ta, int y);
+void ui_keyboard_reset(lv_obj_t *kb);   // back to lower case letters
 // A flat button with rounded corners and pressed feedback.
 lv_obj_t *ui_button(lv_obj_t *parent, int x, int y, int w, int h, uint32_t fill, uint32_t border,
                     int radius);
@@ -120,9 +157,17 @@ void add_reminder_open(void);
 
 // Settings panel (settings_screen.c). It changes settings itself and asks the
 // screen manager to open the other screens.
-enum { settings_close, settings_set_time, settings_alarm, settings_reminders };
+enum { settings_close, settings_set_time, settings_alarm, settings_reminders, settings_wifi };
 lv_obj_t *settings_screen_create(void (*on_action)(int action));
 void settings_screen_open(void);
 void settings_screen_update(void);   // refresh the readouts
+
+// Wi-Fi setup (wifi_setup.c): welcome, network list, password, connecting,
+// time zone. on_done(true) once the clock has network time and a time zone,
+// on_done(false) when backed out; on_manual when "set the time by hand" is chosen.
+enum { setup_welcome, setup_networks, setup_reconnect, setup_time_zone };
+lv_obj_t *wifi_setup_create(void (*on_done)(bool online), void (*on_manual)(void));
+void wifi_setup_open(int page);
+void wifi_setup_tick(void);             // called from the main loop
 
 void ui_start(int64_t (*uptime_seconds)(void), void (*set_brightness)(int percent));

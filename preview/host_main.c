@@ -73,6 +73,17 @@ static void tap(const char *text)
     lv_area_t a; lv_obj_get_coords(o, &a);
     press((a.x1 + a.x2) / 2, (a.y1 + a.y2) / 2, 90);
 }
+static lv_obj_t *find_ta(lv_obj_t *o)
+{
+    if (lv_obj_has_flag(o, LV_OBJ_FLAG_HIDDEN)) return NULL;
+    if (lv_obj_check_type(o, &lv_textarea_class)) return o;
+    for (uint32_t i = 0; i < lv_obj_get_child_count(o); ++i) {
+        lv_obj_t *r = find_ta(lv_obj_get_child(o, i));
+        if (r) return r;
+    }
+    return NULL;
+}
+static void type_text(const char *t) { lv_obj_t *ta = find_ta(lv_screen_active()); if (ta) lv_textarea_set_text(ta, t); run(1); }
 static void set_clock(int minute) { fake_uptime += ((minute - clock_minute()) % 1440 + 1440) % 1440 * 60 - clock_second(); run(3); }
 
 int main(int argc, char **argv)
@@ -89,6 +100,58 @@ int main(int argc, char **argv)
     lv_indev_set_read_cb(in, read_cb);
 
     ui_start(up, brightness);
+    run(3);
+
+    // First boot: Wi-Fi setup. The stand-in network layer (net_stub.c) lists a
+    // few networks and rejects the password "wrong".
+    dump("00a_wifi_welcome");
+    tap("Choose Wi-Fi network");
+    dump("00b_wifi_scanning");
+    run(8);
+    dump("00c_wifi_networks");
+    tap("Maple Street");
+    // The keyboard: Shift for one capital, then the symbols page for "^".
+    press(380, 363, 60);          // Shift
+    press(380, 217, 60);          // q -> Q
+    press(509, 217, 60);          // w (back to lower case)
+    tap("Show");
+    dump("00d0_keyboard_letters");
+    press(380, 436, 60);          // #+=
+    press(1024, 217, 60);         // ^
+    dump("00d1_keyboard_symbols");
+    press(380, 436, 60);          // abc
+    tap("Hide");
+    type_text("wrong");
+    dump("00d_wifi_password");
+    tap("Join");
+    dump("00e_wifi_connecting");
+    run(10);
+    dump("00f_wifi_bad_password");
+    tap("Try again");
+    type_text("correct horse");
+    tap("Show");
+    dump("00g_wifi_password_shown");
+    tap("Join");
+    run(10);
+    dump("00h_time_zone");
+    tap("Central");
+    run(3);
+    dump("00i_after_setup");
+    // From Settings: the connected network opens its details, and Forget asks first.
+    wifi_setup_open(setup_networks);
+    run(8);
+    dump("00j_networks_from_settings");
+    tap("Maple Street");
+    dump("00k_network_details");
+    tap("Forget this network");
+    dump("00l_forget_confirm");
+    tap("Forget");
+    run(8);
+    dump("00m_after_forget");
+
+    // The rest runs without Wi-Fi: forget it and set the time by hand.
+    net_forget();
+    set_time_open(false);
     run(3);
     dump("01_set_time_boot");
 

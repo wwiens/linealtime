@@ -2,8 +2,8 @@ file(GLOB FONT_SRCS "fonts/*.c")
 idf_component_register(
     SRCS "main.c" "ui.c" "clock.c" "settings.c" "events.c" "storage_nvs.c" "ui_util.c"
          "face_spectrum.c" "face_walnut.c" "face_glow.c" "face_daylight.c" "face_week.c"
-         "nightstand.c" "set_time.c" "add_reminder.c" "settings_screen.c" "lv_mem_psram.c"
-         "net_time.c"
+         "nightstand.c" "set_time.c" "add_reminder.c" "settings_screen.c" "lv_mem_psram.c" "ui_keyboard.c"
+         "net_time.c" "wifi_setup.c" "timezones.c"
          ${FONT_SRCS}
     INCLUDE_DIRS "."
     PRIV_REQUIRES esp_timer heap nvs_flash esp_wifi esp_netif esp_event lwip)

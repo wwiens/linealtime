@@ -26,7 +26,7 @@ static const char *const alert_names[] = { "At start", "10 min before", "None" }
 static lv_obj_t *scr, *hint, *name_l, *range_l, *track, *existing, *sel, *handles[2];
 static lv_obj_t *chips[6], *chip_lbl[6], *swatches[5], *repeat_btn[3], *alert_btn[3];
 static lv_obj_t *add_btn, *add_lbl, *cancel_btn, *options;
-static lv_obj_t *kb_panel, *kb_ta;
+static lv_obj_t *kb_panel, *kb_ta, *kb;
 static int a, b, anchor, press_x, label_idx, color_idx, repeat_idx, alert_idx;
 static bool deleting;
 static day_event_t target;
@@ -193,25 +193,25 @@ static void kb_close(bool accept)
 
 static void kb_event(lv_event_t *e)
 {
-    lv_event_code_t code = lv_event_get_code(e);
-    if (code == LV_EVENT_READY) kb_close(true);
-    else if (code == LV_EVENT_CANCEL) kb_close(false);
+    (void)e;
+    kb_close(true);
+}
+
+static void kb_button(lv_event_t *e)
+{
+    kb_close((bool)(intptr_t)lv_event_get_user_data(e));
 }
 
 static void open_keyboard(lv_event_t *e)
 {
     (void)e;
     lv_textarea_set_text(kb_ta, custom);
+    ui_keyboard_reset(kb);
     lv_obj_remove_flag(kb_panel, LV_OBJ_FLAG_HIDDEN);
 }
 
 static void build_keyboard(void)
 {
-    // Keyboard keys use Inter; LVGL's symbol glyphs come from Montserrat.
-    static lv_font_t kb_font;
-    kb_font = font_inter_22;
-    kb_font.fallback = &lv_font_montserrat_28;
-
     kb_panel = ui_box(scr, 0, 0, ui_width, ui_height, bg, 0);
     lv_obj_add_flag(kb_panel, LV_OBJ_FLAG_CLICKABLE);
     lv_obj_set_pos(ui_label(kb_panel, &font_inter_18, muted, 4, "NAME THIS REMINDER"), left, 34);
@@ -234,26 +234,17 @@ static void build_keyboard(void)
     lv_obj_set_style_bg_color(kb_ta, lv_color_hex(text), LV_PART_CURSOR | LV_STATE_FOCUSED);
     lv_obj_add_state(kb_ta, LV_STATE_FOCUSED);
 
-    lv_obj_t *kb = lv_keyboard_create(kb_panel);
-    lv_obj_set_align(kb, LV_ALIGN_TOP_LEFT);  // LVGL bottom-aligns keyboards by default
-    lv_obj_set_pos(kb, 0, 100);
-    lv_obj_set_size(kb, ui_width, ui_height - 100);
-    lv_keyboard_set_textarea(kb, kb_ta);
-    lv_obj_set_style_bg_color(kb, lv_color_hex(bg), 0);
-    lv_obj_set_style_border_width(kb, 0, 0);
-    lv_obj_set_style_pad_all(kb, 12, 0);
-    lv_obj_set_style_pad_gap(kb, 10, 0);
-    lv_obj_set_style_text_font(kb, &kb_font, LV_PART_ITEMS);
-    lv_obj_set_style_bg_color(kb, lv_color_hex(0x1D1F25), LV_PART_ITEMS);
-    lv_obj_set_style_bg_opa(kb, LV_OPA_COVER, LV_PART_ITEMS);
-    lv_obj_set_style_text_color(kb, lv_color_hex(text), LV_PART_ITEMS);
-    lv_obj_set_style_radius(kb, 10, LV_PART_ITEMS);
-    lv_obj_set_style_border_width(kb, 0, LV_PART_ITEMS);
-    lv_obj_set_style_shadow_width(kb, 0, LV_PART_ITEMS);
-    lv_obj_set_style_bg_color(kb, lv_color_hex(0x2A2C33), LV_PART_ITEMS | LV_STATE_CHECKED);
-    lv_obj_set_style_text_color(kb, lv_color_hex(text), LV_PART_ITEMS | LV_STATE_CHECKED);
-    lv_obj_set_style_bg_color(kb, lv_color_hex(0x3A3D45), LV_PART_ITEMS | LV_STATE_PRESSED);
-    lv_obj_add_event_cb(kb, kb_event, LV_EVENT_ALL, NULL);
+    // Cancel and Done beside the text box.
+    int done_w = 150, cancel_w = 150, bx = left + 280 + 1000 + 16;
+    lv_obj_t *cb = ui_button(kb_panel, bx, 22, cancel_w, 56, 0x16171B, line, 14);
+    lv_obj_center(ui_label(cb, &font_inter_18, text, 0, "Cancel"));
+    lv_obj_add_event_cb(cb, kb_button, LV_EVENT_CLICKED, (void *)(intptr_t)false);
+    lv_obj_t *db = ui_button(kb_panel, bx + cancel_w + 16, 22, done_w, 56, 0xFFFFFF, 0, 14);
+    lv_obj_center(ui_label(db, &font_inter_semibold_18, bg, 0, "Done"));
+    lv_obj_add_event_cb(db, kb_button, LV_EVENT_CLICKED, (void *)(intptr_t)true);
+
+    kb = ui_keyboard_create(kb_panel, kb_ta, 100);
+    lv_obj_add_event_cb(kb, kb_event, LV_EVENT_READY, NULL);
     lv_obj_add_flag(kb_panel, LV_OBJ_FLAG_HIDDEN);
 }
 

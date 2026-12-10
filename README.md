@@ -27,7 +27,7 @@ There are no buttons on the faces. Everything is a swipe:
 
 ## Timekeeping and storage
 
-On the Raspberry Pi, time, date and weekday come from the system clock. On the ESP32, time and weekday come from network time over Wi-Fi (see below), re-read every minute so daylight-saving changes and drift are picked up. Without Wi-Fi they are set by hand and advanced from the ESP32's monotonic timer, so they are lost on restart. Reminders, the alarm, the 12/24-hour setting and the night brightness are saved in NVS and survive restarts. A "Once" reminder is for today (or tomorrow if that time has passed) and is removed after it ends.
+On the Raspberry Pi, time, date and weekday come from the system clock. On the ESP32, time and weekday come from network time over Wi-Fi (see below), re-read every second so a new time zone, daylight-saving changes and drift are picked up at once. Without Wi-Fi they are set by hand and advanced from the ESP32's monotonic timer, so they are lost on restart. Reminders, the alarm, the 12/24-hour setting and the night brightness are saved in NVS and survive restarts. A "Once" reminder is for today (or tomorrow if that time has passed) and is removed after it ends.
 
 Sample appointments in `main/events.c` appear alongside your reminders: Standup and School pickup on weekdays, Lunch and Dinner daily, Trash out on Thursdays. Sunrise and sunset are fixed in `main/face_daylight.c` until the clock knows the date and location.
 
@@ -74,9 +74,9 @@ idf.py -p PORT flash monitor
 
 Replace PORT with the board's serial device.
 
-**Wi-Fi and network time.** Wi-Fi runs on the board's ESP32-C6, which the ESP32-P4 reaches over SDIO (CLK 18, CMD 19, D0–D3 14–17, C6 reset 54) through the `esp_hosted` and `esp_wifi_remote` components. Set the network in `idf.py menuconfig` → **Clockline**: the network name and password (2.4 GHz only), and the time zone as a POSIX TZ string, such as `PST8PDT,M3.2.0,M11.1.0` for US Pacific or `GMT0BST,M3.5.0/1,M10.5.0` for the UK. These settings are saved in `sdkconfig`, which git ignores. When network time arrives, the first-boot Set Time screen closes on its own. With no network set, the board scans once and logs how many networks it sees, which shows the C6 link works.
+**Wi-Fi and network time.** Wi-Fi runs on the board's ESP32-C6, which the ESP32-P4 reaches over SDIO (CLK 18, CMD 19, D0–D3 14–17, C6 reset 54) through the `esp_hosted` and `esp_wifi_remote` components. Setup happens on the display: on first boot the clock shows a welcome page, then nearby networks (strongest first), a password keyboard with Show, and a time zone picker. Failures say why ("That password didn't work", "Can't find …") and offer the next step, and "Set the time by hand" is always available. The network and time zone are saved in NVS; later boots rejoin on their own. Settings → Time → **Wi-Fi** changes the network, the time zone or forgets the network. Only the time server is in `idf.py menuconfig` → **Clockline**.
 
-The C6 on our board shipped with old ESP-Hosted firmware (it reports version 0.0.0), so the log shows "major version mismatch". Scanning works regardless.
+The C6 on our board shipped with old ESP-Hosted firmware (it reports version 0.0.0), so the log shows "major version mismatch". Wi-Fi works regardless.
 
 **Chip revision.** `sdkconfig.defaults` builds for ESP32-P4 revision v1.x (`CONFIG_ESP32P4_SELECTS_REV_LESS_V3`). The flash tool prints the chip's revision when it connects. If it says v3.x, replace the two `CONFIG_ESP32P4_*REV*` lines with the v3 settings, delete `sdkconfig`, and build again.
 
@@ -93,8 +93,11 @@ The project selects the 8.8-inch panel in the [Waveshare board support package](
 | `main/ui.c` | Screen manager: swipes, alert banner, nightstand switching |
 | `main/settings_screen.c` | Settings panel |
 | `main/clock.c` | System time (Pi) or manual / network-set time and weekday (ESP32), time formatting |
-| `main/net_time.c` | ESP32: Wi-Fi through the C6, network time, time zone |
-| `main/Kconfig.projbuild` | ESP32: Wi-Fi network, password, time zone and time server settings |
+| `main/net_time.c` | ESP32: Wi-Fi through the C6 (scan, join, save, reconnect), network time |
+| `main/net_stub.c` | Preview and Pi: stand-in Wi-Fi (the preview's fake networks) |
+| `main/wifi_setup.c` | Wi-Fi setup screens: welcome, networks, password, result, time zone |
+| `main/timezones.c` | Time zone list (POSIX rules) and the saved choice |
+| `main/Kconfig.projbuild` | ESP32: time server setting |
 | `main/settings.c` | 12/24-hour, alarm, night brightness, the nightstand window |
 | `main/events.c` | Sample appointments plus saved reminders |
 | `main/storage_nvs.c` | ESP32: NVS load and save |

@@ -12,6 +12,7 @@ static int active;
 static int last_minute = -1, last_version = -1;
 static bool force;
 static lv_obj_t *settings_scr;
+static bool manual_from_setup;  // Set Time was opened from Wi-Fi setup
 static bool back_to_settings;  // a screen opened from settings returns there
 // At night a sideways swipe on the Nightstand shows the day faces ("peeking")
 // until the screen goes untouched for idle_ms or the alarm goes off.
@@ -97,6 +98,7 @@ static void check_alerts(int day, int minute)
 static void tick(lv_timer_t *timer)
 {
     (void)timer;
+    wifi_setup_tick();
     if (!clock_is_set()) return;
     if (boot_picker) {  // network time arrived while the boot picker was up
         boot_picker = false;
@@ -181,7 +183,10 @@ static void swiped(lv_event_t *e)
         tick(NULL);
     } else if (dir == LV_DIR_BOTTOM && clock_manual) {
         back_to_settings = false;
-        set_time_open(true);
+        int sec, day;
+        // With network time, setting it by hand would be undone at once.
+        if (net_time_now(&sec, &day)) wifi_setup_open(setup_networks);
+        else set_time_open(true);
     } else {
         open_settings();
     }
@@ -193,6 +198,7 @@ static void settings_action(int action)
     if (action == settings_set_time) set_time_open(true);
     else if (action == settings_alarm) alarm_open();
     else if (action == settings_reminders) add_reminder_open();
+    else if (action == settings_wifi) wifi_setup_open(setup_networks);
     else {
         go_home();
         tick(NULL);
@@ -216,6 +222,13 @@ static void build_banner(void)
 static void screen_done(bool saved)
 {
     (void)saved;
+    if (manual_from_setup) {
+        manual_from_setup = false;
+        if (!clock_is_set()) {  // backed out of Set Time: back to Wi-Fi setup
+            wifi_setup_open(net_has_saved() ? setup_reconnect : setup_welcome);
+            return;
+        }
+    }
     boot_picker = false;
     if (back_to_settings) {
         open_settings();
@@ -225,11 +238,39 @@ static void screen_done(bool saved)
     tick(NULL);
 }
 
+// Wi-Fi setup finished (online) or was backed out of.
+static void wifi_done(bool online)
+{
+    (void)online;
+    int sec, day;  // copy network time now rather than wait for the next tick
+    if (!clock_is_set() && net_time_now(&sec, &day)) clock_set_exact(sec, day);
+    if (!clock_is_set()) {  // nothing to show without a time
+        wifi_setup_open(setup_welcome);
+        return;
+    }
+    boot_picker = false;
+    if (back_to_settings) {
+        open_settings();
+        return;
+    }
+    go_home();
+    tick(NULL);
+}
+
+// "Set the time by hand" from Wi-Fi setup.
+static void wifi_manual(void)
+{
+    manual_from_setup = true;
+    boot_picker = !clock_is_set();  // network time may still arrive and close it
+    set_time_open(true);
+}
+
 void ui_start(int64_t (*uptime_seconds)(void), void (*set_brightness_fn)(int percent))
 {
     brightness = set_brightness_fn;
     clock_init(uptime_seconds);
     settings_load();
+    tz_load();
     events_init();
 
     faces[0] = spectrum_create();
@@ -248,6 +289,7 @@ void ui_start(int64_t (*uptime_seconds)(void), void (*set_brightness_fn)(int per
     lv_obj_add_event_cb(night.screen, swiped, LV_EVENT_GESTURE, NULL);
 
     set_time_create(screen_done);
+    wifi_setup_create(wifi_done, wifi_manual);
     add_reminder_create(screen_done);
     settings_scr = settings_screen_create(settings_action);
     build_banner();
@@ -255,8 +297,13 @@ void ui_start(int64_t (*uptime_seconds)(void), void (*set_brightness_fn)(int per
     active = 0;
     // A fresh boot on the ESP32 has no time yet: start in the picker.
     if (clock_manual && !clock_is_set()) {
-        set_time_open(false);
-        boot_picker = true;
+        if (net_supported) {
+            // First boot: walk through Wi-Fi. Later boots: wait for the saved network.
+            wifi_setup_open(net_has_saved() ? setup_reconnect : setup_welcome);
+        } else {
+            set_time_open(false);
+            boot_picker = true;
+        }
     }
     else go_home();
     lv_timer_create(tick, 250, NULL);

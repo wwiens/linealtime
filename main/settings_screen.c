@@ -15,7 +15,7 @@ enum { bg = 0x0B0B0D, card_bg = 0x141519, amber = 0xFFB15C, amber_pressed = 0xE8
        off = 0x3A3D45 };
 
 static lv_obj_t *scr;
-static lv_obj_t *time_value, *time_ampm, *time_sub;
+static lv_obj_t *time_value, *time_ampm, *time_sub, *time_net, *wifi_btn, *set_btn;
 static lv_obj_t *format_value, *format_sub, *format_btn[2], *format_lbl[2];
 static lv_obj_t *alarm_value, *alarm_ampm, *alarm_sub, *alarm_sw_bg, *alarm_sw_knob, *alarm_sw_lbl;
 static lv_obj_t *night_value, *night_sub, *night_btn[night_level_count], *night_lbl[night_level_count];
@@ -146,7 +146,16 @@ lv_obj_t *settings_screen_create(void (*on_action)(int action))
     lv_obj_t *c = card(0, "TIME");
     big_time(c, &time_value, &time_ampm);
     time_sub = sub_label(c);
-    if (clock_manual) {
+    if (clock_manual && net_supported) {
+        // Wi-Fi and Set time share the row; Set time hides once network time works.
+        time_net = ui_label(c, &font_inter_18, muted, 0, "");
+        lv_label_set_long_mode(time_net, LV_LABEL_LONG_MODE_DOTS);
+        lv_obj_set_size(time_net, inner, font_inter_18.line_height);
+        lv_obj_set_pos(time_net, pad, sub_y + 30);
+        int half_w = (inner - 12) / 2;
+        wifi_btn = card_button(c, pad, half_w, "Wi-Fi", settings_wifi, act, NULL);
+        set_btn = card_button(c, pad + half_w + 12, half_w, "Set time", settings_set_time, act, NULL);
+    } else if (clock_manual) {
         card_button(c, pad, inner, "Set time", settings_set_time, act, NULL);
     } else {
         lv_obj_t *n = ui_label(c, &font_inter_18, muted, 0, "From the system clock");
@@ -205,6 +214,18 @@ void settings_screen_update(void)
     if (clock_is_set()) {
         show_big_time(time_value, time_ampm, minute);
         lv_label_set_text(time_sub, weekday_long[clock_weekday()]);
+    }
+    if (time_net) {
+        int st = net_status(), sec, day;
+        bool online_time = net_time_now(&sec, &day);
+        if (!net_has_saved()) snprintf(buf, sizeof buf, "Wi-Fi not set up");
+        else if (st == net_connected) snprintf(buf, sizeof buf, "%s \xC2\xB7 %s", net_saved_ssid(), tz_zones[tz_current()].name);
+        else snprintf(buf, sizeof buf, "%s \xC2\xB7 offline", net_saved_ssid());
+        lv_label_set_text(time_net, buf);
+        int inner = card_w - 2 * pad, half_w = (inner - 12) / 2;
+        lv_obj_set_width(wifi_btn, online_time ? inner : half_w);
+        if (online_time) lv_obj_add_flag(set_btn, LV_OBJ_FLAG_HIDDEN);
+        else lv_obj_remove_flag(set_btn, LV_OBJ_FLAG_HIDDEN);
     }
 
     lv_label_set_text(format_value, clock_24h ? "24-hour" : "12-hour");
