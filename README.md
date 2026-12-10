@@ -4,7 +4,11 @@ A horizontal day clock for the Waveshare 8.8-DSI-TOUCH-A panel (1920 × 480 in l
 
 ## Faces
 
-**Tap** a face to go to the next one. **Hold** any face (0.7 s) to open the menu: **Set time** (on the Pi: **Clock format**, 12/24-hour), **Add reminder** or **Alarm**.
+There are no buttons on the faces. Everything is a swipe:
+
+- **Swipe left or right** for the next or previous face. A tap also goes to the next face.
+- **Swipe down** to set the time. On the Pi, where the time comes from the system clock, it opens Settings instead.
+- **Swipe up** for Settings.
 
 1. **Spectrum Ruler.** 72 quarter-hour segments run from 6 AM to midnight on a hue ramp. The current segment glows and blinks, and the day's events show as strips under it.
 2. **Walnut Day Bar.** A ruler on dark wood with Morning, Afternoon and Evening headers, and a medal-headed pin that walks along the day.
@@ -12,17 +16,18 @@ A horizontal day clock for the Waveshare 8.8-DSI-TOUCH-A panel (1920 × 480 in l
 4. **Daylight Band.** The day as a sky gradient through sunrise, noon and sunset. Past hours are shaded.
 5. **Week Strip.** Monday to Sunday as rows from 6 AM to midnight, with today highlighted.
 
-**Nightstand** (red on black, 6 PM to 8 AM) takes over automatically from 10 PM until 30 minutes after the alarm, or until 7 AM when the alarm is off. Tapping it steps the backlight between 10, 25 and 50 %. At the alarm time the backlight goes to 100 % and the screen says Good morning. The alarm is visual only.
+**Nightstand** (red on black, 6 PM to 8 AM) takes over automatically from 10 PM until 30 minutes after the alarm, or until 7 AM when the alarm is off. Tapping it steps the backlight between 10, 25 and 50 %, and the level is saved. Swiping left or right shows the day faces at full brightness; after a minute without a touch, or at the alarm time, the Nightstand comes back. At the alarm time the backlight goes to 100 % and the screen says Good morning. The alarm is visual only.
 
 ## Screens
 
+- **Settings.** Five cards: **Time** (with Set time on the ESP32), **Clock format** (12- or 24-hour), **Alarm** (an on/off switch, and Edit for the time), **Night brightness** (10, 25 or 50 %) and **Reminders** (the count, and Edit reminders to add or delete them). Changes take effect at once. Swipe down or tap Done to close it; it also closes itself after a minute without a touch. Set time, Alarm and Edit reminders return to Settings when you finish.
 - **Set time.** Drag the track (it snaps to 5 minutes) or use the Hour and Minute − / + buttons, then pick today's weekday. The 24-hour toggle applies everywhere. On boot this screen opens first.
 - **Alarm.** The same screen with an Alarm on/off switch in place of the weekdays.
 - **Add reminder.** Drag across the day to choose when, then pick a label (Custom… opens a keyboard), a colour, a repeat (Once, Weekdays or Daily) and an alert (At start, 10 min before or None). **Tap one of your own reminders on the track to delete it.** Alerts show as a banner for a minute, and you can tap the banner to dismiss it.
 
 ## Timekeeping and storage
 
-On the Raspberry Pi, time, date and weekday come from the system clock. On the ESP32, time and weekday are set by hand and advanced from the ESP32's monotonic timer, so they are lost on restart. Reminders, the alarm and the 12/24-hour setting are saved in NVS and survive restarts. A "Once" reminder is for today (or tomorrow if that time has passed) and is removed after it ends.
+On the Raspberry Pi, time, date and weekday come from the system clock. On the ESP32, time and weekday are set by hand and advanced from the ESP32's monotonic timer, so they are lost on restart. Reminders, the alarm, the 12/24-hour setting and the night brightness are saved in NVS and survive restarts. A "Once" reminder is for today (or tomorrow if that time has passed) and is removed after it ends.
 
 Sample appointments in `main/events.c` appear alongside your reminders: Standup and School pickup on weekdays, Lunch and Dinner daily, Trash out on Thursdays. Sunrise and sunset are fixed in `main/face_daylight.c` until the clock knows the date and location.
 
@@ -53,7 +58,7 @@ The app runs as the `clockline` systemd service and takes the screen from the co
 
 **If the picture or touch is the wrong way round,** reinstall with `ROTATE=270 ./install.sh` to turn the screen 180°. If touches land in the wrong place, add `--touch-flip-x`, `--touch-flip-y` or `--touch-swap` to the `ExecStart` line in `/etc/systemd/system/clockline.service`, then run `sudo systemctl daemon-reload && sudo systemctl restart clockline`.
 
-Saved data (reminders, alarm, 12/24-hour) lives in `/var/lib/clockline`. The backlight is dimmed through `/sys/class/backlight`.
+Saved data (reminders, alarm, 12/24-hour, night brightness) lives in `/var/lib/clockline`. The backlight is dimmed through `/sys/class/backlight`.
 
 ## Run on the ESP32-P4 board
 
@@ -81,9 +86,10 @@ The project selects the 8.8-inch panel in the [Waveshare board support package](
 | `linux/storage_file.c` | Pi: saves to `/var/lib/clockline` |
 | `linux/install.sh`, `linux/clockline.service` | Pi: build, install and start at boot |
 | `main/main.c` | ESP32: panel power-on (I2C 0x45), display, touch and backlight setup, then `ui_start()` |
-| `main/ui.c` | Screen manager: gestures, hold menu, alert banner, nightstand switching |
+| `main/ui.c` | Screen manager: swipes, alert banner, nightstand switching |
+| `main/settings_screen.c` | Settings panel |
 | `main/clock.c` | System time (Pi) or manual time and weekday (ESP32), time formatting |
-| `main/settings.c` | 12/24-hour, alarm, the nightstand window |
+| `main/settings.c` | 12/24-hour, alarm, night brightness, the nightstand window |
 | `main/events.c` | Sample appointments plus saved reminders |
 | `main/storage_nvs.c` | ESP32: NVS load and save |
 | `main/face_spectrum.c` … `face_week.c` | The five faces |
@@ -110,9 +116,10 @@ python3 topng.py out_*.raw   # needs numpy and Pillow
 It simulates touches through a whole session and writes a PNG for each step:
 
 1. sets the time and picks Saturday
-2. visits every face
-3. opens the menu and adds a reminder with a custom name
+2. swipes through every face, then back one
+3. swipes up to Settings and adds a reminder with a custom name
 4. taps it on the track to show the Delete option
-5. opens the alarm
-6. jumps to night and to the alarm time
-7. ends on an alert banner
+5. opens the alarm, changes settings on the panel, and swipes down to close it
+6. swipes down to Set time, and lets Settings close itself
+7. jumps to night (where a sideways swipe is ignored) and to the alarm time
+8. ends on an alert banner

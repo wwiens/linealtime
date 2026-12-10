@@ -33,6 +33,10 @@ const char *clock_duration(int minutes, char *buf, size_t size);
 extern bool clock_24h;
 extern bool alarm_on;
 extern int alarm_minute;
+// Nightstand brightness: night_level picks one of night_level_count steps.
+enum { night_level_count = 3 };
+extern int night_level;
+int night_percent(int level);        // 10, 25 or 50
 enum { night_start = 22 * 60 };      // Nightstand mode starts at 10 PM
 int night_end(void);                 // 30 min after the alarm, or 7 AM
 bool is_night(int minute);
@@ -64,6 +68,7 @@ void events_init(void);
 int events_on(int weekday, const day_event_t **out, int max);
 bool events_add(const day_event_t *e);
 void events_remove(const day_event_t *e);
+int events_user_count(void);         // saved reminders
 // Drops "once" reminders that have ended.
 void events_tick(int weekday, int minute);
 // Bumps whenever events change, so faces know to rebuild.
@@ -111,5 +116,12 @@ void alarm_open(void);
 
 lv_obj_t *add_reminder_create(void (*on_done)(bool saved));
 void add_reminder_open(void);
+
+// Settings panel (settings_screen.c). It changes settings itself and asks the
+// screen manager to open the other screens.
+enum { settings_close, settings_set_time, settings_alarm, settings_reminders };
+lv_obj_t *settings_screen_create(void (*on_action)(int action));
+void settings_screen_open(void);
+void settings_screen_update(void);   // refresh the readouts
 
 void ui_start(int64_t (*uptime_seconds)(void), void (*set_brightness)(int percent));

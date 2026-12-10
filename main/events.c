@@ -83,6 +83,13 @@ void events_remove(const day_event_t *e)
     save();
 }
 
+int events_user_count(void)
+{
+    int n = 0;
+    for (int i = 0; i < count; ++i) n += all[i].user;
+    return n;
+}
+
 void events_tick(int weekday, int minute)
 {
     for (int i = 0; i < count; ++i) {

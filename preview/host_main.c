@@ -31,6 +31,13 @@ static void step_ms(int t) { for (int k = 0; k < t; k += 30) { ms += 30; lv_time
 static void press(int x, int y, int hold_ms) { touch_x = x; touch_y = y; touching = 1; step_ms(hold_ms); touching = 0; run(2); }
 static void drag(int x0, int x1, int y) { touch_x = x0; touch_y = y; touching = 1; step_ms(60);
     for (int k = 1; k <= 10; ++k) { touch_x = x0 + (x1 - x0) * k / 10; step_ms(30); } touching = 0; run(2); }
+static void swipe(int x0, int y0, int x1, int y1) { touch_x = x0; touch_y = y0; touching = 1; step_ms(60);
+    for (int k = 1; k <= 10; ++k) { touch_x = x0 + (x1 - x0) * k / 10; touch_y = y0 + (y1 - y0) * k / 10; step_ms(30); }
+    touching = 0; run(2); }
+static void swipe_left(void) { swipe(1400, 240, 500, 240); }
+static void swipe_right(void) { swipe(500, 240, 1400, 240); }
+static void swipe_up(void) { swipe(960, 420, 960, 80); }
+static void swipe_down(void) { swipe(960, 80, 960, 420); }
 static void dump(const char *name)
 {
     lv_obj_invalidate(lv_screen_active());
@@ -42,21 +49,26 @@ static void dump(const char *name)
 }
 
 // Find a label by its text (on the active screen or the top layer) and tap it.
-static lv_obj_t *find(lv_obj_t *o, const char *text)
+// With button_only, only labels sitting on something clickable count.
+static lv_obj_t *find(lv_obj_t *o, const char *text, bool button_only)
 {
     if (lv_obj_check_type(o, &lv_label_class) && !strcmp(lv_label_get_text(o), text) &&
-        !lv_obj_has_flag_any(o, LV_OBJ_FLAG_HIDDEN)) return o;
+        !lv_obj_has_flag_any(o, LV_OBJ_FLAG_HIDDEN) &&
+        (!button_only || lv_obj_has_flag(lv_obj_get_parent(o), LV_OBJ_FLAG_CLICKABLE))) return o;
     if (lv_obj_has_flag(o, LV_OBJ_FLAG_HIDDEN)) return NULL;
     for (uint32_t i = 0; i < lv_obj_get_child_count(o); ++i) {
-        lv_obj_t *r = find(lv_obj_get_child(o, i), text);
+        lv_obj_t *r = find(lv_obj_get_child(o, i), text, button_only);
         if (r) return r;
     }
     return NULL;
 }
 static void tap(const char *text)
 {
-    lv_obj_t *o = find(lv_layer_top(), text);
-    if (!o) o = find(lv_screen_active(), text);
+    lv_obj_t *o = NULL;
+    for (int pass = 0; pass < 2 && !o; ++pass) {
+        o = find(lv_layer_top(), text, pass == 0);
+        if (!o) o = find(lv_screen_active(), text, pass == 0);
+    }
     if (!o) { printf("!! no '%s' on screen\n", text); return; }
     lv_area_t a; lv_obj_get_coords(o, &a);
     press((a.x1 + a.x2) / 2, (a.y1 + a.y2) / 2, 90);
@@ -87,13 +99,18 @@ int main(int argc, char **argv)
     dump("02_set_time");
     tap("Save");
     run(3);
+    // Swipe left through every face (the last swipe wraps to the first), then right.
     const char *names[] = { "03_spectrum", "04_walnut", "05_glow", "06_daylight", "07_week" };
-    for (int i = 0; i < 5; ++i) { dump(names[i]); press(900, 450, 90); run(2); }
+    for (int i = 0; i < 5; ++i) { dump(names[i]); swipe_left(); }
+    swipe_right();
+    dump("07b_week_after_swipe_right");
+    press(900, 450, 90);  // a tap still steps to the next face
+    run(2);
 
-    // Hold for the menu, then add a reminder from 5:00 to 6:00 PM.
-    press(900, 450, 1000);
-    dump("08_menu");
-    tap("Add reminder");
+    // Swipe up for settings, then add a reminder from 5:00 to 6:00 PM.
+    swipe_up();
+    dump("08_settings");
+    tap("Edit reminders");
     dump("09_add_reminder");
     drag(64 + (17 * 60 - 360) * 1792 / 1080, 64 + (18 * 60 - 360) * 1792 / 1080, 172);
     tap("Workout");
@@ -120,20 +137,43 @@ int main(int argc, char **argv)
     }
     tap("Add to day");
     run(3);
+    dump("12a_settings_after_reminder");  // back on settings, one saved reminder
+    tap("Done");
+    run(3);
     dump("12_spectrum_with_reminder");
 
-    // Re-open Add reminder and tap the saved one to delete it.
-    press(900, 450, 1000);
-    tap("Add reminder");
+    // Re-open it from settings and tap the saved one to delete it.
+    swipe_up();
+    tap("Edit reminders");
     press(64 + (17 * 60 + 30 - 360) * 1792 / 1080, 172, 90);
     dump("13_delete_reminder");
     tap("Cancel");
 
-    // Alarm editor
-    press(900, 450, 1000);
-    tap("Alarm");
+    // Alarm editor from settings, then change settings on the panel.
+    tap("Edit");
     dump("14_alarm");
     tap("Cancel");
+    tap("24-hour");
+    tap("50%");
+    tap("On");  // alarm off
+    dump("14b_settings_changed");
+    tap("12-hour");
+    tap("Off");  // alarm back on
+    tap("25%");
+    swipe_down();  // closes settings
+    run(2);
+    dump("14c_after_swipe_down_close");
+
+    // Swipe down on a face opens Set time.
+    swipe_down();
+    dump("14d_set_time_from_swipe");
+    tap("Cancel");
+    run(2);
+
+    // Settings closes itself after a minute untouched.
+    swipe_up();
+    run(210);
+    dump("14e_settings_timed_out");
 
     // Alert banner: 10 minutes before School pickup (Saturday has none; use Lunch-free check)
     set_clock(15 * 60 + 5);
@@ -144,7 +184,12 @@ int main(int argc, char **argv)
     set_clock(23 * 60 + 40);
     run(3);
     dump("16_nightstand");
+    swipe_left();  // shows the day faces for a while
+    dump("16b_day_face_at_night");
+    run(210);      // a minute untouched: back to the Nightstand
+    dump("16c_back_to_nightstand");
     press(900, 450, 90);
+    swipe_left();  // peeking when the alarm goes off
     set_clock(6 * 60 + 30);
     run(3);
     dump("17_alarm_morning");

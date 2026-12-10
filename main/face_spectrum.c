@@ -174,7 +174,7 @@ face_t spectrum_create(void)
     next_rest = ui_label(scr, &font_bc_24, text, 0, "");
     lv_obj_set_pos(next_rest, left + ui_text_width(next_l, "Next "), footer_top);
 
-    const char *hint = "TAP TO CHANGE FACE \xC2\xB7 HOLD FOR MENU";
+    const char *hint = "SWIPE TO CHANGE FACE \xC2\xB7 SWIPE UP FOR SETTINGS";
     lv_obj_t *h = ui_label(scr, &font_bc_18, muted, 3, hint);
     lv_obj_set_pos(h, right - ui_text_width(h, hint),
                    footer_top + (font_bc_24.line_height - font_bc_18.line_height) / 2);
