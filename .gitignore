@@ -1,0 +1,18 @@
+# ESP-IDF build output and downloaded components (restored from dependencies.lock)
+build/
+managed_components/
+
+# Generated from sdkconfig.defaults by idf.py; delete it to pick up changes to the defaults
+sdkconfig
+sdkconfig.old
+
+# Host preview build output
+preview/build/
+preview/preview
+preview/out_*.raw
+preview/out_*.png
+
+# Linux build output
+linux/build/
+
+.DS_Store

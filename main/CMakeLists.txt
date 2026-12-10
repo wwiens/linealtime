@@ -1,0 +1,15 @@
+file(GLOB FONT_SRCS "fonts/*.c")
+idf_component_register(
+    SRCS "main.c" "ui.c" "clock.c" "settings.c" "events.c" "storage_nvs.c" "ui_util.c"
+         "face_spectrum.c" "face_walnut.c" "face_glow.c" "face_daylight.c" "face_week.c"
+         "nightstand.c" "set_time.c" "add_reminder.c" "lv_mem_psram.c"
+         ${FONT_SRCS}
+    INCLUDE_DIRS "."
+    PRIV_REQUIRES esp_timer heap nvs_flash)
+
+# LVGL calls these from its own library, which links after main, so force the
+# linker to keep the PSRAM allocator from lv_mem_psram.c.
+foreach(sym lv_mem_init lv_mem_deinit lv_mem_add_pool lv_mem_remove_pool
+            lv_malloc_core lv_realloc_core lv_free_core lv_mem_monitor_core lv_mem_test_core)
+    target_link_libraries(${COMPONENT_LIB} INTERFACE "-u ${sym}")
+endforeach()

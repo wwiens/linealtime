@@ -1,0 +1,118 @@
+# Clockline
+
+A horizontal day clock for the Waveshare 8.8-DSI-TOUCH-A panel (1920 × 480 in landscape). It runs on a **Raspberry Pi** (`linux/`) or on the **Waveshare ESP32-P4-Module-DEV-KIT** (`main/`), from the same UI code.
+
+## Faces
+
+**Tap** a face to go to the next one. **Hold** any face (0.7 s) to open the menu: **Set time** (on the Pi: **Clock format**, 12/24-hour), **Add reminder** or **Alarm**.
+
+1. **Spectrum Ruler.** 72 quarter-hour segments run from 6 AM to midnight on a hue ramp. The current segment glows and blinks, and the day's events show as strips under it.
+2. **Walnut Day Bar.** A ruler on dark wood with Morning, Afternoon and Evening headers, and a medal-headed pin that walks along the day.
+3. **Glow Columns.** 24 hour tiles. Events fill the tiles they cover with a glow, a white line marks now, and the alarm time shows top right.
+4. **Daylight Band.** The day as a sky gradient through sunrise, noon and sunset. Past hours are shaded.
+5. **Week Strip.** Monday to Sunday as rows from 6 AM to midnight, with today highlighted.
+
+**Nightstand** (red on black, 6 PM to 8 AM) takes over automatically from 10 PM until 30 minutes after the alarm, or until 7 AM when the alarm is off. Tapping it steps the backlight between 10, 25 and 50 %. At the alarm time the backlight goes to 100 % and the screen says Good morning. The alarm is visual only.
+
+## Screens
+
+- **Set time.** Drag the track (it snaps to 5 minutes) or use the Hour and Minute − / + buttons, then pick today's weekday. The 24-hour toggle applies everywhere. On boot this screen opens first.
+- **Alarm.** The same screen with an Alarm on/off switch in place of the weekdays.
+- **Add reminder.** Drag across the day to choose when, then pick a label (Custom… opens a keyboard), a colour, a repeat (Once, Weekdays or Daily) and an alert (At start, 10 min before or None). **Tap one of your own reminders on the track to delete it.** Alerts show as a banner for a minute, and you can tap the banner to dismiss it.
+
+## Timekeeping and storage
+
+On the Raspberry Pi, time, date and weekday come from the system clock. On the ESP32, time and weekday are set by hand and advanced from the ESP32's monotonic timer, so they are lost on restart. Reminders, the alarm and the 12/24-hour setting are saved in NVS and survive restarts. A "Once" reminder is for today (or tomorrow if that time has passed) and is removed after it ends.
+
+Sample appointments in `main/events.c` appear alongside your reminders: Standup and School pickup on weekdays, Lunch and Dinner daily, Trash out on Thursdays. Sunrise and sunset are fixed in `main/face_daylight.c` until the clock knows the date and location.
+
+## Run on a Raspberry Pi
+
+Tested setup: Raspberry Pi 3B+ (or 4) with Raspberry Pi OS Lite. (The Pi Zero 2 W has no DSI display connector.) On the Pi the time and date come from the system clock, which syncs over the network, so there's no Set Time screen.
+
+1. **Connect the panel** with the Pi powered off: the DSI ribbon to the Pi's DSI port and 5 V and GND to the GPIO header, as shown on the [Waveshare 8.8-DSI-TOUCH-A page](https://www.waveshare.com/wiki/8.8-DSI-TOUCH-A).
+2. **Copy the code to the Pi**, leaving out the large ESP-IDF build folders. From your Mac, in the folder above Clockline:
+   ```sh
+   rsync -av --exclude build --exclude managed_components --exclude preview Clockline pi@<pi-address>:~
+   ```
+3. **On the Pi**, set up the panel and install. The first build takes about 10–15 minutes on a 3B+:
+   ```sh
+   cd ~/Clockline/linux
+   ./install.sh --setup-display
+   sudo reboot
+   ```
+   `--setup-display` adds `dtoverlay=vc4-kms-dsi-waveshare-panel-v2,8_8_inch_a` to `/boot/firmware/config.txt` (and keeps a backup). After the reboot the clock starts on its own.
+4. **Set the time zone** if `install.sh` shows the wrong one: `sudo timedatectl set-timezone America/Chicago`.
+
+The app runs as the `clockline` systemd service and takes the screen from the console login (SSH still works). To manage it:
+
+- `journalctl -u clockline -f` shows the logs.
+- `sudo systemctl restart clockline` restarts it.
+- `sudo systemctl stop clockline` stops it.
+- After changing the code, run `./install.sh` again.
+
+**If the picture or touch is the wrong way round,** reinstall with `ROTATE=270 ./install.sh` to turn the screen 180°. If touches land in the wrong place, add `--touch-flip-x`, `--touch-flip-y` or `--touch-swap` to the `ExecStart` line in `/etc/systemd/system/clockline.service`, then run `sudo systemctl daemon-reload && sudo systemctl restart clockline`.
+
+Saved data (reminders, alarm, 12/24-hour) lives in `/var/lib/clockline`. The backlight is dimmed through `/sys/class/backlight`.
+
+## Run on the ESP32-P4 board
+
+The board is the [ESP32-P4-Module-DEV-KIT](https://docs.waveshare.com/ESP32-P4-Module-DEV-KIT) (16 MB flash, 32 MB PSRAM). Use an activated ESP-IDF 5.5.x environment. With power disconnected, connect the panel to the board's MIPI-DSI port, following the [Waveshare panel guide](https://www.waveshare.com/wiki/8.8-DSI-TOUCH-A). The panel alone draws at least 0.43 A at 5 V, so use a USB-C supply that can provide it.
+
+Flash through the Type-C port labelled **UART programming**. If the board doesn't connect, hold **BOOT**, press **RESET**, then release BOOT and try again.
+
+```sh
+idf.py set-target esp32p4
+idf.py build
+idf.py -p PORT flash monitor
+```
+
+Replace PORT with the board's serial device.
+
+**Chip revision.** `sdkconfig.defaults` builds for ESP32-P4 revision v1.x (`CONFIG_ESP32P4_SELECTS_REV_LESS_V3`). The flash tool prints the chip's revision when it connects. If it says v3.x, replace the two `CONFIG_ESP32P4_*REV*` lines with the v3 settings, delete `sdkconfig`, and build again.
+
+The project selects the 8.8-inch panel in the [Waveshare board support package](https://components.espressif.com/components/waveshare/esp32_p4_platform/versions/2.0.1) and rotates the native portrait output 90 degrees. LVGL allocates from PSRAM (`main/lv_mem_psram.c`, `CONFIG_LV_USE_CUSTOM_MALLOC`), because the screens need far more than LVGL's default 64 KB pool.
+
+## Code layout
+
+| File | What it does |
+| --- | --- |
+| `linux/main_linux.c` | Pi: framebuffer, rotation, touch (evdev), backlight, then `ui_start()` |
+| `linux/storage_file.c` | Pi: saves to `/var/lib/clockline` |
+| `linux/install.sh`, `linux/clockline.service` | Pi: build, install and start at boot |
+| `main/main.c` | ESP32: panel power-on (I2C 0x45), display, touch and backlight setup, then `ui_start()` |
+| `main/ui.c` | Screen manager: gestures, hold menu, alert banner, nightstand switching |
+| `main/clock.c` | System time (Pi) or manual time and weekday (ESP32), time formatting |
+| `main/settings.c` | 12/24-hour, alarm, the nightstand window |
+| `main/events.c` | Sample appointments plus saved reminders |
+| `main/storage_nvs.c` | ESP32: NVS load and save |
+| `main/face_spectrum.c` … `face_week.c` | The five faces |
+| `main/nightstand.c` | Nightstand face |
+| `main/set_time.c` | Set Time and Alarm |
+| `main/add_reminder.c` | Add Reminder and its keyboard |
+| `main/ui_util.c` | Boxes, labels, buttons, colours, text placement |
+| `main/lv_mem_psram.c` | LVGL allocator in PSRAM |
+| `main/fonts/` | Barlow Condensed, Jost and Inter as LVGL fonts (4 bpp) |
+
+The fonts were made with [lv_font_conv](https://github.com/lvgl/lv_font_conv) from the Fontsource copies of the Google Fonts (SIL Open Font License). The settings are in each file's header comment.
+
+## Preview without the board
+
+`preview/` renders every screen on your computer with the same LVGL that the build downloads into `managed_components/`. Run `idf.py build` (or `idf.py reconfigure`) once first so that folder exists.
+
+```sh
+cd preview
+make
+./preview 885                # minute of day to set, e.g. 885 = 2:45 PM
+python3 topng.py out_*.raw   # needs numpy and Pillow
+```
+
+It simulates touches through a whole session and writes a PNG for each step:
+
+1. sets the time and picks Saturday
+2. visits every face
+3. opens the menu and adds a reminder with a custom name
+4. taps it on the track to show the Delete option
+5. opens the alarm
+6. jumps to night and to the alarm time
+7. ends on an alert banner

@@ -1,0 +1,135 @@
+#include "ui.h"
+#include <stdio.h>
+#ifdef CLOCKLINE_SYSTEM_TIME
+#include <time.h>
+#endif
+
+const char *const weekday_short[7] = { "Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun" };
+const char *const weekday_long[7] = { "Monday", "Tuesday", "Wednesday", "Thursday",
+                                      "Friday", "Saturday", "Sunday" };
+
+#ifdef CLOCKLINE_SYSTEM_TIME
+// Raspberry Pi / Linux: the system clock (kept right by network time) is the
+// source of truth, so there is nothing to set by hand.
+const bool clock_manual = false;
+
+void clock_init(int64_t (*uptime_seconds)(void))
+{
+    (void)uptime_seconds;
+}
+
+void clock_set(int minute_of_day, int weekday)
+{
+    (void)minute_of_day;
+    (void)weekday;
+}
+
+bool clock_is_set(void)
+{
+    return true;
+}
+
+static struct tm now_tm(void)
+{
+    time_t t = time(NULL);
+    struct tm tm;
+    localtime_r(&t, &tm);
+    return tm;
+}
+
+int clock_minute(void)
+{
+    struct tm tm = now_tm();
+    return tm.tm_hour * 60 + tm.tm_min;
+}
+
+int clock_second(void)
+{
+    return now_tm().tm_sec;
+}
+
+int clock_weekday(void)
+{
+    return (now_tm().tm_wday + 6) % 7;  // tm_wday: 0 = Sunday
+}
+
+#else
+// ESP32: time and weekday are set by hand and advanced from a monotonic timer.
+const bool clock_manual = true;
+
+static int64_t (*uptime)(void);
+static int64_t start_uptime;
+static int start_minute, start_weekday;
+static bool is_set;
+
+void clock_init(int64_t (*uptime_seconds)(void))
+{
+    uptime = uptime_seconds;
+    start_uptime = uptime();
+}
+
+void clock_set(int minute_of_day, int weekday)
+{
+    start_minute = ((minute_of_day % 1440) + 1440) % 1440;
+    start_weekday = ((weekday % 7) + 7) % 7;
+    start_uptime = uptime();
+    is_set = true;
+}
+
+bool clock_is_set(void)
+{
+    return is_set;
+}
+
+static int64_t seconds_since_set_midnight(void)
+{
+    return start_minute * 60LL + (uptime() - start_uptime);
+}
+
+int clock_minute(void)
+{
+    return (int)(seconds_since_set_midnight() % 86400 / 60);
+}
+
+int clock_second(void)
+{
+    return (int)(seconds_since_set_midnight() % 60);
+}
+
+int clock_weekday(void)
+{
+    return (int)((start_weekday + seconds_since_set_midnight() / 86400) % 7);
+}
+#endif
+
+const char *clock_format(int minute, char *buf, size_t size)
+{
+    minute = ((minute % 1440) + 1440) % 1440;
+    int h = minute / 60, m = minute % 60;
+    if (clock_24h) snprintf(buf, size, "%02d:%02d", h, m);
+    else snprintf(buf, size, "%d:%02d", h % 12 ? h % 12 : 12, m);
+    return buf;
+}
+
+const char *clock_ampm(int minute)
+{
+    if (clock_24h) return "";
+    minute = ((minute % 1440) + 1440) % 1440;
+    return minute < 720 ? "AM" : "PM";
+}
+
+const char *clock_format_full(int minute, char *buf, size_t size)
+{
+    char t[8];
+    clock_format(minute, t, sizeof t);
+    if (clock_24h) snprintf(buf, size, "%s", t);
+    else snprintf(buf, size, "%s %s", t, clock_ampm(minute));
+    return buf;
+}
+
+const char *clock_duration(int minutes, char *buf, size_t size)
+{
+    if (minutes >= 60) snprintf(buf, size, "%dh %dm", minutes / 60, minutes % 60);
+    else snprintf(buf, size, "%dm", minutes);
+    return buf;
+}
