@@ -9,6 +9,7 @@
 #include "esp_event.h"
 #include "esp_netif.h"
 #include "esp_netif_sntp.h"
+#include "esp_sntp.h"
 #include "esp_wifi.h"
 #include "sdkconfig.h"
 
@@ -30,6 +31,11 @@ static void on_event(void *arg, esp_event_base_t base, int32_t id, void *data)
         ip_event_got_ip_t *ip = data;
         ESP_LOGI(tag, "Wi-Fi connected, IP " IPSTR, IP2STR(&ip->ip_info.ip));
         connected = true;
+        // Ask for the time now that the network is up. A request sent before
+        // then fails, and the time library waits a long while to retry.
+        static bool sntp_started;
+        if (!sntp_started) sntp_started = esp_netif_sntp_start() == ESP_OK;
+        else esp_sntp_restart();
     }
 }
 
@@ -83,8 +89,10 @@ void net_time_start(void)
     ESP_ERROR_CHECK(esp_wifi_start());
     ESP_LOGI(tag, "Joining \"%s\"", CONFIG_CLOCKLINE_WIFI_SSID);
 
-    // SNTP starts now and syncs once the network is up, then every hour.
+    // Network time is set up here and started when Wi-Fi has an address
+    // (see on_event); after that it re-syncs every hour.
     esp_sntp_config_t sntp = ESP_NETIF_SNTP_DEFAULT_CONFIG(CONFIG_CLOCKLINE_NTP_SERVER);
+    sntp.start = false;
     sntp.sync_cb = on_sync;
     esp_netif_sntp_init(&sntp);
 }
