@@ -1,12 +1,12 @@
-// Settings panel: swipe up from a face to open it. Five cards across the
-// screen: Time, Clock format, Alarm, Night brightness and Reminders. Swipe
-// down or tap Done to close.
+// Settings panel: swipe up from a face to open it. Cards across the screen:
+// Time, Wi-Fi (where the board has it), Clock format, Night mode and Night
+// brightness. Swipe down or tap Done to close.
 #include "ui.h"
 #include "fonts/fonts.h"
 #include <stdio.h>
 
 enum {
-    left = 64, right = 1856, gap = 24, cards = 5,
+    left = 64, right = 1856, gap = 24,
     card_y = 104, card_h = 336, pad = 28, ctl_h = 64, ctl_y = card_h - pad - ctl_h,
     value_y = 60, sub_y = 180,
 };
@@ -15,12 +15,12 @@ enum { bg = 0x0B0B0D, card_bg = 0x141519, amber = 0xFFB15C, amber_pressed = 0xE8
        off = 0x3A3D45 };
 
 static lv_obj_t *scr;
-static lv_obj_t *time_value, *time_ampm, *time_sub, *time_net, *wifi_btn, *set_btn;
+static lv_obj_t *time_value, *time_ampm, *time_sub, *time_btn, *time_btn_lbl;
+static lv_obj_t *wifi_value, *wifi_sub, *wifi_btn_lbl;
 static lv_obj_t *format_value, *format_sub, *format_btn[2], *format_lbl[2];
 static lv_obj_t *alarm_value, *alarm_ampm, *alarm_sub, *alarm_sw_bg, *alarm_sw_knob, *alarm_sw_lbl;
 static lv_obj_t *night_value, *night_sub, *night_btn[night_level_count], *night_lbl[night_level_count];
-static lv_obj_t *rem_value, *rem_sub;
-static int card_w, shown_minute = -1, shown_version = -1;
+static int card_w, card_n, shown_minute = -1, shown_version = -1;
 static void (*action)(int action);
 
 static void act(lv_event_t *e)
@@ -32,7 +32,7 @@ static void swiped(lv_event_t *e)
 {
     (void)e;
     lv_indev_t *in = lv_indev_active();
-    if (lv_indev_get_gesture_dir(in) != LV_DIR_BOTTOM) return;
+    if (ui_swipe_taken() || lv_indev_get_gesture_dir(in) != LV_DIR_BOTTOM) return;
     lv_indev_wait_release(in);
     if (action) action(settings_close);
 }
@@ -40,7 +40,8 @@ static void swiped(lv_event_t *e)
 // ---- Building blocks -------------------------------------------------------------
 static lv_obj_t *card(int i, const char *title)
 {
-    int x = left + i * (card_w + gap);
+    (void)i;
+    int x = left + card_n++ * (card_w + gap);
     lv_obj_t *c = ui_box(scr, x, card_y, card_w, card_h, card_bg, 20);
     lv_obj_set_style_border_width(c, 1, 0);
     lv_obj_set_style_border_color(c, lv_color_hex(line), 0);
@@ -116,6 +117,14 @@ static void toggle_alarm(lv_event_t *e)
     settings_screen_update();
 }
 
+// Set time while the clock is manual; time zone once Wi-Fi keeps it right.
+static void time_button(lv_event_t *e)
+{
+    (void)e;
+    int sec, day;
+    if (action) action(net_time_now(&sec, &day) ? settings_time_zone : settings_set_time);
+}
+
 static void pick_night(lv_event_t *e)
 {
     night_level = (int)(intptr_t)lv_event_get_user_data(e);
@@ -129,6 +138,8 @@ lv_obj_t *settings_screen_create(void (*on_action)(int action))
     action = on_action;
     scr = ui_screen(bg);
     lv_obj_add_event_cb(scr, swiped, LV_EVENT_GESTURE, NULL);
+    int cards = clock_manual && net_supported ? 5 : 4;
+    card_n = 0;
     card_w = (right - left - (cards - 1) * gap) / cards;
     int inner = card_w - 2 * pad;
 
@@ -147,14 +158,17 @@ lv_obj_t *settings_screen_create(void (*on_action)(int action))
     big_time(c, &time_value, &time_ampm);
     time_sub = sub_label(c);
     if (clock_manual && net_supported) {
-        // Wi-Fi and Set time share the row; Set time hides once network time works.
-        time_net = ui_label(c, &font_inter_18, muted, 0, "");
-        lv_label_set_long_mode(time_net, LV_LABEL_LONG_MODE_DOTS);
-        lv_obj_set_size(time_net, inner, font_inter_18.line_height);
-        lv_obj_set_pos(time_net, pad, sub_y + 30);
-        int half_w = (inner - 12) / 2;
-        wifi_btn = card_button(c, pad, half_w, "Wi-Fi", settings_wifi, act, NULL);
-        set_btn = card_button(c, pad + half_w + 12, half_w, "Set time", settings_set_time, act, NULL);
+        time_btn = card_button(c, pad, inner, "Set time", 0, time_button, &time_btn_lbl);
+
+        // Wi-Fi
+        c = card(1, "WI-FI");
+        wifi_value = big_text(c);
+        lv_label_set_long_mode(wifi_value, LV_LABEL_LONG_MODE_DOTS);
+        lv_obj_set_width(wifi_value, inner);
+        wifi_sub = sub_label(c);
+        lv_label_set_long_mode(wifi_sub, LV_LABEL_LONG_MODE_DOTS);
+        lv_obj_set_width(wifi_sub, inner);
+        card_button(c, pad, inner, "Change network", settings_wifi, act, &wifi_btn_lbl);
     } else if (clock_manual) {
         card_button(c, pad, inner, "Set time", settings_set_time, act, NULL);
     } else {
@@ -172,7 +186,8 @@ lv_obj_t *settings_screen_create(void (*on_action)(int action))
         format_btn[i] = card_button(c, pad + i * (half + 12), half, fmt_names[i], i, pick_format, &format_lbl[i]);
 
     // Alarm: an on/off switch and Edit
-    c = card(2, "ALARM");
+    // (Called Night mode on screen: it is when the screen brightens again.)
+    c = card(2, "NIGHT MODE");
     big_time(c, &alarm_value, &alarm_ampm);
     alarm_sub = sub_label(c);
     int sw_w = 22 + 46 + 14 + ui_font_text_width(&font_inter_18, 0, "Off") + 22;
@@ -195,11 +210,6 @@ lv_obj_t *settings_screen_create(void (*on_action)(int action))
         night_btn[i] = card_button(c, pad + i * (third + 12), third, p, i, pick_night, &night_lbl[i]);
     }
 
-    // Reminders
-    c = card(4, "REMINDERS");
-    rem_value = big_text(c);
-    rem_sub = sub_label(c);
-    card_button(c, pad, inner, "Edit reminders", settings_reminders, act, NULL);
     return scr;
 }
 
@@ -215,17 +225,21 @@ void settings_screen_update(void)
         show_big_time(time_value, time_ampm, minute);
         lv_label_set_text(time_sub, weekday_long[clock_weekday()]);
     }
-    if (time_net) {
-        int st = net_status(), sec, day;
+    if (wifi_value) {
+        int sec, day;
         bool online_time = net_time_now(&sec, &day);
-        if (!net_has_saved()) snprintf(buf, sizeof buf, "Wi-Fi not set up");
-        else if (st == net_connected) snprintf(buf, sizeof buf, "%s \xC2\xB7 %s", net_saved_ssid(), tz_zones[tz_current()].name);
-        else snprintf(buf, sizeof buf, "%s \xC2\xB7 offline", net_saved_ssid());
-        lv_label_set_text(time_net, buf);
-        int inner = card_w - 2 * pad, half_w = (inner - 12) / 2;
-        lv_obj_set_width(wifi_btn, online_time ? inner : half_w);
-        if (online_time) lv_obj_add_flag(set_btn, LV_OBJ_FLAG_HIDDEN);
-        else lv_obj_remove_flag(set_btn, LV_OBJ_FLAG_HIDDEN);
+        if (online_time) {
+            snprintf(buf, sizeof buf, "%s \xC2\xB7 %s", weekday_long[clock_weekday()], tz_zones[tz_current()].name);
+            lv_label_set_text(time_sub, buf);
+        }
+        lv_label_set_text(time_btn_lbl, online_time ? "Time zone" : "Set time");
+        bool saved = net_has_saved();
+        lv_label_set_text(wifi_value, saved ? net_saved_ssid() : "Not set up");
+        lv_obj_set_style_text_color(wifi_value, lv_color_hex(saved ? text : muted), 0);
+        lv_label_set_text(wifi_sub, !saved ? "Sets the time automatically"
+                                    : net_status() == net_connected ? "Connected"
+                                    : "Offline \xC2\xB7 still trying");
+        lv_label_set_text(wifi_btn_lbl, saved ? "Change network" : "Set up Wi-Fi");
     }
 
     lv_label_set_text(format_value, clock_24h ? "24-hour" : "12-hour");
@@ -235,7 +249,7 @@ void settings_screen_update(void)
     show_big_time(alarm_value, alarm_ampm, alarm_minute);
     ui_set_opa(alarm_value, alarm_on ? LV_OPA_COVER : 102);
     ui_set_opa(alarm_ampm, alarm_on ? LV_OPA_COVER : 102);
-    lv_label_set_text(alarm_sub, alarm_on ? "Screen brightens at this time" : "Alarm is off");
+    lv_label_set_text(alarm_sub, alarm_on ? "Screen brightens at this time" : "Night mode is off");
     lv_obj_set_style_bg_color(alarm_sw_bg, lv_color_hex(alarm_on ? amber : off), 0);
     lv_obj_set_x(alarm_sw_knob, alarm_on ? 23 : 3);
     lv_label_set_text(alarm_sw_lbl, alarm_on ? "On" : "Off");
@@ -247,10 +261,6 @@ void settings_screen_update(void)
     lv_label_set_text(night_sub, buf);
     for (int i = 0; i < night_level_count; ++i) mark(night_btn[i], night_lbl[i], i == night_level);
 
-    int n = events_user_count();
-    snprintf(buf, sizeof buf, "%d", n);
-    lv_label_set_text(rem_value, buf);
-    lv_label_set_text(rem_sub, n == 1 ? "Saved reminder" : "Saved reminders");
 }
 
 void settings_screen_open(void)

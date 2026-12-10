@@ -50,19 +50,44 @@ static void draw_pin_stem(lv_event_t *e)
     }
 }
 
+// Faint stripes tilted about 4 degrees, every 26 px, like the design's gradient.
+// The pattern repeats every 384 px across and 26 px down, so it is worked out
+// once as a small tile and repeated: far cheaper to draw than 24 long
+// anti-aliased lines, which cost about a quarter of a second each redraw.
+enum { grain_w = 384, grain_h = 26 };
+
 static void wood_grain(lv_obj_t *scr)
 {
-    // Faint stripes tilted 4 degrees, every 26 px, like the design's gradient.
-    static lv_point_precise_t pts[2] = { { 0, 134 }, { ui_width, 0 } };
-    for (int y = 0; y < ui_height + 134 + 26; y += 26) {
-        lv_obj_t *line = lv_line_create(scr);
-        lv_obj_remove_flag(line, LV_OBJ_FLAG_CLICKABLE);
-        lv_line_set_points(line, pts, 2);
-        lv_obj_set_pos(line, 0, y - 134);
-        lv_obj_set_style_line_width(line, 2, 0);
-        lv_obj_set_style_line_color(line, lv_color_hex(0x000000), 0);
-        lv_obj_set_style_line_opa(line, 12, 0);
+    static uint16_t px[grain_w * grain_h];
+    static lv_image_dsc_t tile;
+    if (!tile.data) {
+        float wr = (wood >> 16) & 0xFF, wg = (wood >> 8) & 0xFF, wb = wood & 0xFF;
+        for (int y = 0; y < grain_h; ++y)
+            for (int x = 0; x < grain_w; ++x) {
+                // Vertical distance from this pixel's centre to the nearest stripe,
+                // which falls grain_h px over grain_w px.
+                float d = y + 0.5f + (float)x * grain_h / grain_w;
+                d -= (int)(d / grain_h) * grain_h;
+                if (d > grain_h / 2.0f) d -= grain_h;
+                float cover = 1.5f - (d < 0 ? -d : d);  // a 2 px line, softened at the edges
+                cover = cover < 0 ? 0 : cover > 1 ? 1 : cover;
+                float k = 1.0f - cover * 12 / 255.0f;  // black at opacity 12
+                int r = (int)(wr * k + 0.5f), g = (int)(wg * k + 0.5f), b = (int)(wb * k + 0.5f);
+                px[y * grain_w + x] = (uint16_t)(((r >> 3) << 11) | ((g >> 2) << 5) | (b >> 3));
+            }
+        tile.header.magic = LV_IMAGE_HEADER_MAGIC;
+        tile.header.cf = LV_COLOR_FORMAT_RGB565;
+        tile.header.w = grain_w;
+        tile.header.h = grain_h;
+        tile.header.stride = grain_w * 2;
+        tile.data_size = sizeof px;
+        tile.data = (const uint8_t *)px;
     }
+    lv_obj_t *img = lv_image_create(scr);
+    lv_image_set_src(img, &tile);
+    lv_image_set_inner_align(img, LV_IMAGE_ALIGN_TILE);
+    lv_obj_set_size(img, ui_width, ui_height);
+    lv_obj_remove_flag(img, LV_OBJ_FLAG_CLICKABLE);
 }
 
 static void update(int minute, int second, bool changed)

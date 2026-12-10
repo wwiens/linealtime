@@ -60,6 +60,34 @@ typedef struct {
 enum { net_ap_max = 24 };
 extern const bool net_supported;
 void net_start(void);
+
+// ---- Sliding between faces (slide_esp.c on the board, slide_stub.c elsewhere) --
+// The faces either side of the current one are drawn off screen ahead of
+// time; a sideways drag then slides between them under the finger.
+enum { slide_prev, slide_next };                       // sides
+enum { slide_moving, slide_back, slide_to_prev, slide_to_next };  // results
+bool slide_available(void);
+void slide_forget(void);                       // the drawn neighbours are out of date
+bool slide_has(int side);
+void slide_prepare(int side, lv_obj_t *screen); // draw a neighbour (slow; do it when idle)
+void slide_keep_current_as(int side);          // after a slide, the old screen is a neighbour
+void slide_touch(void);
+// A touch during landing: put the slide in place now (then slide_result says where).
+void slide_finish_now(void);
+// Up/down slides: dir +1 moves the picture down (the new screen comes from the
+// top), -1 up. The new screen is loaded already; it is drawn off screen here.
+bool slide_vertical_available(void);
+bool slide_vstart(int dir, lv_obj_t *screen);
+// A drag or slide took this touch: swipe and tap handlers leave it alone.
+bool ui_swipe_taken(void);
+// Use the strip's copy of the face on one side as the copy of the screen.
+void slide_adopt(int side);                        // finger down
+bool slide_drag(int dx);                       // follow the finger; false if it can't slide
+void slide_release(int dx, float speed);       // speed in pixels a second
+int slide_result(void);
+bool slide_busy(void);
+void slide_end(void);                          // the real screen is drawn: show it again
+void slide_log(const char *what, int ms);
 bool net_has_saved(void);
 const char *net_saved_ssid(void);
 int net_status(void);
@@ -157,7 +185,8 @@ void add_reminder_open(void);
 
 // Settings panel (settings_screen.c). It changes settings itself and asks the
 // screen manager to open the other screens.
-enum { settings_close, settings_set_time, settings_alarm, settings_reminders, settings_wifi };
+enum { settings_close, settings_set_time, settings_alarm, settings_reminders, settings_wifi,
+       settings_time_zone };
 lv_obj_t *settings_screen_create(void (*on_action)(int action));
 void settings_screen_open(void);
 void settings_screen_update(void);   // refresh the readouts

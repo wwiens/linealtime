@@ -137,6 +137,9 @@ int main(int argc, char **argv)
     tap("Central");
     run(3);
     dump("00i_after_setup");
+    settings_screen_open();
+    run(1);
+    dump("00i2_settings_online");
     // From Settings: the connected network opens its details, and Forget asks first.
     wifi_setup_open(setup_networks);
     run(8);
@@ -173,7 +176,7 @@ int main(int argc, char **argv)
     // Swipe up for settings, then add a reminder from 5:00 to 6:00 PM.
     swipe_up();
     dump("08_settings");
-    tap("Edit reminders");
+    add_reminder_open(); run(1);  // no longer on the Settings screen
     dump("09_add_reminder");
     drag(64 + (17 * 60 - 360) * 1792 / 1080, 64 + (18 * 60 - 360) * 1792 / 1080, 172);
     tap("Workout");
@@ -200,9 +203,6 @@ int main(int argc, char **argv)
     }
     tap("Add to day");
     run(3);
-    dump("12a_settings_after_reminder");  // back on settings, one saved reminder
-    tap("Done");
-    run(3);
     dump("12_spectrum_with_reminder");
     swipe_left();
     dump("12b_walnut_with_reminder");  // 5:00 and 6:30 labels stagger
@@ -210,10 +210,12 @@ int main(int argc, char **argv)
 
     // Re-open it from settings and tap the saved one to delete it.
     swipe_up();
-    tap("Edit reminders");
+    add_reminder_open(); run(1);  // no longer on the Settings screen
     press(64 + (17 * 60 + 30 - 360) * 1792 / 1080, 172, 90);
     dump("13_delete_reminder");
     tap("Cancel");
+    run(2);
+    swipe_up();
 
     // Alarm editor from settings, then change settings on the panel.
     tap("Edit");
