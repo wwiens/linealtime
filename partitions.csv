@@ -1,0 +1,6 @@
+# Same layout as ESP-IDF's "single app, large" table (so saved settings and
+# Wi-Fi in nvs stay where they were), with room for a bigger app.
+# Name,   Type, SubType, Offset,  Size
+nvs,      data, nvs,     0x9000,  0x6000,
+phy_init, data, phy,     0xf000,  0x1000,
+factory,  app,  factory, 0x10000, 8M,

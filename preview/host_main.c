@@ -166,10 +166,12 @@ int main(int argc, char **argv)
     tap("Save");
     run(3);
     // Swipe left through every face (the last swipe wraps to the first), then right.
-    const char *names[] = { "03_spectrum", "04_walnut", "05_glow", "06_daylight", "07_week" };
-    for (int i = 0; i < 5; ++i) { dump(names[i]); swipe_left(); }
+    const char *names[] = { "03_spectrum", "04_walnut", "05_glow", "06_daylight", "07_week",
+                            "07c_tide", "07d_flap", "07e_sun", "07f_words", "07g_orrery", "07h_moon",
+                            "07i_tape" };
+    for (int i = 0; i < ui_face_count(); ++i) { dump(names[i]); swipe_left(); }
     swipe_right();
-    dump("07b_week_after_swipe_right");
+    dump("07b_last_after_swipe_right");
     press(900, 450, 90);  // a tap still steps to the next face
     run(2);
 
@@ -269,6 +271,19 @@ int main(int argc, char **argv)
     set_clock(15 * 60 + 5);
     run(3);
     dump("19_alert_banner");
+    // FACES_AT="345,1020": also draw the newer faces at those minutes of day.
+    const char *at = getenv("FACES_AT");
+    for (; at && *at; at = strchr(at, ',') ? strchr(at, ',') + 1 : "") {
+        int m = atoi(at);
+        set_clock(m);
+        for (int f = 5; f < ui_face_count(); ++f) {
+            ui_show_face(f);
+            run(3);
+            char n[48];
+            snprintf(n, sizeof n, "at%04d_%d", m, f);
+            dump(n);
+        }
+    }
     printf("done minute=%d weekday=%d\n", clock_minute(), clock_weekday());
     return 0;
 }

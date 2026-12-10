@@ -21,6 +21,21 @@ int clock_weekday(void);             // 0 = Monday .. 6 = Sunday
 extern const char *const weekday_short[7];
 extern const char *const weekday_long[7];
 
+// The calendar date, once it is known (network time, or the Pi's clock).
+// month 1..12, day 1..31, yday 0..365.
+bool clock_date(int *year, int *month, int *day, int *yday);
+extern const char *const month_long[12];
+
+// ---- Sun and moon (sky.c) ------------------------------------------------------
+// Today's sunrise and sunset, minutes of day, for the chosen time zone's city.
+// False (and 6:30 / 18:30) when the date isn't known; both 0 or 1440 in
+// polar night or midnight sun.
+bool sky_sun_times(int *rise, int *set);
+// The moon's age in days since new (0 .. 29.53); false when the date isn't known.
+bool sky_moon_age(double *age);
+// True south of the equator, where the moon's lit side is mirrored.
+bool sky_southern(void);
+
 // "3:05" (12-hour) or "15:05" (24-hour).
 const char *clock_format(int minute_of_day, char *buf, size_t size);
 // "AM"/"PM", or "" in 24-hour mode.
@@ -80,6 +95,8 @@ bool slide_vertical_available(void);
 bool slide_vstart(int dir, lv_obj_t *screen);
 // A drag or slide took this touch: swipe and tap handlers leave it alone.
 bool ui_swipe_taken(void);
+void ui_show_face(int i);                     // used by the preview tool
+int ui_face_count(void);                      // the day faces you swipe between
 // Use the strip's copy of the face on one side as the copy of the screen.
 void slide_adopt(int side);                        // finger down
 bool slide_drag(int dx);                       // follow the finger; false if it can't slide
@@ -101,6 +118,7 @@ bool net_time_now(int *second_of_day, int *weekday);
 // ---- Time zones (timezones.c) ------------------------------------------------
 typedef struct {
     const char *name, *places, *posix;
+    float lat, lon;      // the first city's, in degrees (north and east positive)
 } tz_zone_t;
 enum { tz_count = 20 };
 extern const tz_zone_t tz_zones[tz_count];
@@ -173,6 +191,13 @@ face_t walnut_create(void);
 face_t glow_create(void);
 face_t daylight_create(void);
 face_t week_create(void);
+face_t tide_create(void);
+face_t flap_create(void);
+face_t sun_create(void);
+face_t words_create(void);
+face_t orrery_create(void);
+face_t moon_create(void);
+face_t tape_create(void);
 face_t nightstand_create(void);
 
 // Set Time doubles as the alarm editor.

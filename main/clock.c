@@ -1,12 +1,25 @@
 #include "ui.h"
 #include <stdio.h>
-#ifdef CLOCKLINE_SYSTEM_TIME
 #include <time.h>
-#endif
 
 const char *const weekday_short[7] = { "Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun" };
 const char *const weekday_long[7] = { "Monday", "Tuesday", "Wednesday", "Thursday",
                                       "Friday", "Saturday", "Sunday" };
+const char *const month_long[12] = { "January", "February", "March", "April", "May", "June", "July",
+                                    "August", "September", "October", "November", "December" };
+
+bool clock_date(int *year, int *month, int *day, int *yday)
+{
+    time_t t = time(NULL);
+    struct tm tm;
+    localtime_r(&t, &tm);
+    if (tm.tm_year + 1900 < 2024) return false;  // no network time yet
+    if (year) *year = tm.tm_year + 1900;
+    if (month) *month = tm.tm_mon + 1;
+    if (day) *day = tm.tm_mday;
+    if (yday) *yday = tm.tm_yday;
+    return true;
+}
 
 #ifdef CLOCKLINE_SYSTEM_TIME
 // Raspberry Pi / Linux: the system clock (kept right by network time) is the
