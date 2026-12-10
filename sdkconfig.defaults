@@ -18,3 +18,11 @@ CONFIG_LV_DRAW_SW_DRAW_UNIT_CNT=2
 # A bigger app partition (see partitions.csv)
 CONFIG_PARTITION_TABLE_CUSTOM=y
 CONFIG_PARTITION_TABLE_CUSTOM_FILENAME="partitions.csv"
+
+# The calendar setup page: browsers send long headers
+CONFIG_HTTPD_MAX_REQ_HDR_LEN=2048
+
+# A wider TCP window: faster calendar downloads, and a lost packet is resent after
+# three duplicate ACKs instead of waiting out a retransmit timer.
+CONFIG_LWIP_TCP_WND_DEFAULT=23040
+CONFIG_LWIP_TCP_RECVMBOX_SIZE=32

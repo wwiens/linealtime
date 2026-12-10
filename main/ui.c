@@ -120,6 +120,8 @@ static void tick(lv_timer_t *timer)
     }
     int minute = clock_minute(), day = clock_weekday();
     events_tick(day, minute);
+    cal_poll();
+    cal_screen_tick();
     check_alerts(day, minute);
 
     if (lv_screen_active() == settings_scr) {
@@ -540,6 +542,7 @@ static void settings_action(int action)
     else if (action == settings_reminders) add_reminder_open();
     else if (action == settings_wifi) wifi_setup_open(setup_networks);
     else if (action == settings_time_zone) wifi_setup_open(setup_time_zone);
+    else if (action == settings_calendar) cal_screen_open();
     else {
         go_home();
         tick(NULL);
@@ -598,6 +601,11 @@ static void wifi_done(bool online)
     tick(NULL);
 }
 
+static void calendar_done(void)
+{
+    screen_done(true);
+}
+
 // "Set the time by hand" from Wi-Fi setup.
 static void wifi_manual(void)
 {
@@ -651,8 +659,10 @@ void ui_start(int64_t (*uptime_seconds)(void), void (*set_brightness_fn)(int per
     set_time_create(screen_done);
     wifi_setup_create(wifi_done, wifi_manual);
     add_reminder_create(screen_done);
+    cal_screen_create(calendar_done);
     settings_scr = settings_screen_create(settings_action);
     build_banner();
+    cal_start();
 
     active = 0;
     // A fresh boot on the ESP32 has no time yet: start in the picker.

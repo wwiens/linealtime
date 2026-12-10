@@ -1,9 +1,10 @@
 // Settings panel: swipe up from a face to open it. Cards across the screen:
-// Time, Wi-Fi (where the board has it), Clock format, Night mode and Night
-// brightness. Swipe down or tap Done to close.
+// Time, Wi-Fi (where the board has it), Calendar, Clock format, Night mode and
+// Night brightness. Swipe down or tap Done to close.
 #include "ui.h"
 #include "fonts/fonts.h"
 #include <stdio.h>
+#include <time.h>
 
 enum {
     left = 64, right = 1856, gap = 24,
@@ -17,6 +18,7 @@ enum { bg = 0x0B0B0D, card_bg = 0x141519, amber = 0xFFB15C, amber_pressed = 0xE8
 static lv_obj_t *scr;
 static lv_obj_t *time_value, *time_ampm, *time_sub, *time_btn, *time_btn_lbl;
 static lv_obj_t *wifi_value, *wifi_sub, *wifi_btn_lbl;
+static lv_obj_t *cal_value, *cal_sub, *cal_btn_lbl;
 static lv_obj_t *format_value, *format_sub, *format_btn[2], *format_lbl[2];
 static lv_obj_t *alarm_value, *alarm_ampm, *alarm_sub, *alarm_sw_bg, *alarm_sw_knob, *alarm_sw_lbl;
 static lv_obj_t *night_value, *night_sub, *night_btn[night_level_count], *night_lbl[night_level_count];
@@ -53,6 +55,8 @@ static lv_obj_t *sub_label(lv_obj_t *c)
 {
     lv_obj_t *l = ui_label(c, &font_inter_18, muted, 0, "");
     lv_obj_set_pos(l, pad, sub_y);
+    lv_obj_set_width(l, card_w - 2 * pad);  // narrow cards: wrap onto a second line
+    lv_label_set_long_mode(l, LV_LABEL_LONG_MODE_WRAP);
     return l;
 }
 
@@ -138,7 +142,7 @@ lv_obj_t *settings_screen_create(void (*on_action)(int action))
     action = on_action;
     scr = ui_screen(bg);
     lv_obj_add_event_cb(scr, swiped, LV_EVENT_GESTURE, NULL);
-    int cards = clock_manual && net_supported ? 5 : 4;
+    int cards = (clock_manual && net_supported ? 5 : 4) + cal_supported;
     card_n = 0;
     card_w = (right - left - (cards - 1) * gap) / cards;
     int inner = card_w - 2 * pad;
@@ -159,8 +163,15 @@ lv_obj_t *settings_screen_create(void (*on_action)(int action))
     time_sub = sub_label(c);
     if (clock_manual && net_supported) {
         time_btn = card_button(c, pad, inner, "Set time", 0, time_button, &time_btn_lbl);
+    } else if (clock_manual) {
+        card_button(c, pad, inner, "Set time", settings_set_time, act, NULL);
+    } else {
+        lv_obj_t *n = ui_label(c, &font_inter_18, muted, 0, "From the system clock");
+        lv_obj_set_pos(n, pad, ctl_y + (ctl_h - font_inter_18.line_height) / 2);
+    }
 
-        // Wi-Fi
+    // Wi-Fi
+    if (clock_manual && net_supported) {
         c = card(1, "WI-FI");
         wifi_value = big_text(c);
         lv_label_set_long_mode(wifi_value, LV_LABEL_LONG_MODE_DOTS);
@@ -169,11 +180,14 @@ lv_obj_t *settings_screen_create(void (*on_action)(int action))
         lv_label_set_long_mode(wifi_sub, LV_LABEL_LONG_MODE_DOTS);
         lv_obj_set_width(wifi_sub, inner);
         card_button(c, pad, inner, "Change network", settings_wifi, act, &wifi_btn_lbl);
-    } else if (clock_manual) {
-        card_button(c, pad, inner, "Set time", settings_set_time, act, NULL);
-    } else {
-        lv_obj_t *n = ui_label(c, &font_inter_18, muted, 0, "From the system clock");
-        lv_obj_set_pos(n, pad, ctl_y + (ctl_h - font_inter_18.line_height) / 2);
+    }
+
+    // Calendar
+    if (cal_supported) {
+        c = card(1, "CALENDAR");
+        cal_value = big_text(c);
+        cal_sub = sub_label(c);
+        card_button(c, pad, inner, "Link calendar", settings_calendar, act, &cal_btn_lbl);
     }
 
     // Clock format
@@ -241,6 +255,28 @@ void settings_screen_update(void)
                                     : "Offline \xC2\xB7 still trying");
         lv_label_set_text(wifi_btn_lbl, saved ? "Change network" : "Set up Wi-Fi");
     }
+    if (cal_value) {
+        int n = cal_count();
+        snprintf(buf, sizeof buf, "%d linked", n);
+        lv_label_set_text(cal_value, n ? buf : "None");
+        lv_obj_set_style_text_color(cal_value, lv_color_hex(n ? text : muted), 0);
+        // The first calendar with a problem, else when they were last updated.
+        cal_info_t in, show = { 0 };
+        bool trouble = false;
+        for (int i = 0; i < n && cal_info(i, &in); ++i)
+            if (i == 0 || (!trouble && in.status != cal_ok)) show = in, trouble = in.status != cal_ok;
+        char t[80];
+        if (!n) lv_label_set_text(cal_sub, "Faces show samples");
+        else if (show.status == cal_ok) {
+            time_t at = (time_t)show.synced;
+            struct tm tm;
+            localtime_r(&at, &tm);
+            snprintf(t, sizeof t, "Updated %s", clock_format_full(tm.tm_hour * 60 + tm.tm_min, a, sizeof a));
+            lv_label_set_text(cal_sub, t);
+        } else lv_label_set_text(cal_sub, cal_status_text(&show, t, sizeof t));
+        lv_obj_set_style_text_color(cal_sub, lv_color_hex(n && trouble ? amber : muted), 0);
+        lv_label_set_text(cal_btn_lbl, n ? "Manage" : "Link calendar");
+    }
 
     lv_label_set_text(format_value, clock_24h ? "24-hour" : "12-hour");
     lv_label_set_text(format_sub, clock_24h ? "Times look like 15:05" : "Times look like 3:05 PM");
@@ -256,7 +292,7 @@ void settings_screen_update(void)
 
     snprintf(buf, sizeof buf, "%d%%", night_percent(night_level));
     lv_label_set_text(night_value, buf);
-    snprintf(buf, sizeof buf, "Nightstand %s \xE2\x80\x93 %s", clock_format_full(night_start, a, sizeof a),
+    snprintf(buf, sizeof buf, "Nightstand\n%s \xE2\x80\x93 %s", clock_format_full(night_start, a, sizeof a),
              clock_format_full(night_end(), b, sizeof b));
     lv_label_set_text(night_sub, buf);
     for (int i = 0; i < night_level_count; ++i) mark(night_btn[i], night_lbl[i], i == night_level);

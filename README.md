@@ -26,16 +26,19 @@ Sun Arc, Lunar Phase and the date on Split-Flap and Typewriter Tape need the dat
 
 ## Screens
 
-- **Settings.** Five cards: **Time** (with Set time on the ESP32), **Clock format** (12- or 24-hour), **Alarm** (an on/off switch, and Edit for the time), **Night brightness** (10, 25 or 50 %) and **Reminders** (the count, and Edit reminders to add or delete them). Changes take effect at once. Swipe down or tap Done to close it; it also closes itself after a minute without a touch. Set time, Alarm and Edit reminders return to Settings when you finish.
+- **Settings.** Cards for **Time** (with Set time on the ESP32), **Wi-Fi** and **Calendar** (ESP32 only), **Clock format** (12- or 24-hour), **Night mode** (an on/off switch, and Edit for the time) and **Night brightness** (10, 25 or 50 %). Changes take effect at once. Swipe down or tap Done to close it; it also closes itself after a minute without a touch. Set time, Alarm and Edit reminders return to Settings when you finish.
 - **Set time.** Drag the track (it snaps to 5 minutes) or use the Hour and Minute − / + buttons, then pick today's weekday. The 24-hour toggle applies everywhere. On boot this screen opens first.
 - **Alarm.** The same screen with an Alarm on/off switch in place of the weekdays.
+- **Calendar** (ESP32). Links up to three Google calendars. While this screen is open, the clock serves a setup page at the address it shows (http://, on your Wi-Fi). On a computer, open it and paste the calendar's **Secret address in iCal format** (Google Calendar → Settings → the calendar → Integrate calendar). The screen lists each calendar with its state ("9 events this week · updated 3:05 PM", "Not allowed · link the secret iCal address" and so on) and has Sync now. It closes itself after five minutes without a touch, and the page stops with it.
 - **Add reminder.** Drag across the day to choose when, then pick a label (Custom… opens a keyboard), a colour, a repeat (Once, Weekdays or Daily) and an alert (At start, 10 min before or None). **Tap one of your own reminders on the track to delete it.** Alerts show as a banner for a minute, and you can tap the banner to dismiss it.
 
 ## Timekeeping and storage
 
 On the Raspberry Pi, time, date and weekday come from the system clock. On the ESP32, time and weekday come from network time over Wi-Fi (see below), re-read every second so a new time zone, daylight-saving changes and drift are picked up at once. Without Wi-Fi they are set by hand and advanced from the ESP32's monotonic timer, so they are lost on restart. Reminders, the alarm, the 12/24-hour setting and the night brightness are saved in NVS and survive restarts. A "Once" reminder is for today (or tomorrow if that time has passed) and is removed after it ends.
 
-Sample appointments in `main/events.c` appear alongside your reminders: Standup and School pickup on weekdays, Lunch and Dinner daily, Trash out on Thursdays. Sunrise and sunset are fixed in `main/face_daylight.c` until the clock knows the date and location.
+Until a calendar is linked, sample appointments in `main/events.c` appear alongside your reminders: Standup and School pickup on weekdays, Lunch and Dinner daily, Trash out on Thursdays.
+
+**Calendars.** Linked calendars are downloaded over HTTPS every 15 minutes (a failed download is retried at once, then every 2 minutes), and their events for the coming seven days appear on the faces in each calendar's colour. The reader (`main/cal.c`) handles repeating events (RRULE with COUNT, UNTIL, BYDAY, BYMONTHDAY, BYSETPOS and so on), exceptions, moved and cancelled occurrences, and time zones from the feed's VTIMEZONE rules. All-day events are read but not drawn yet, and titles lose accents and emoji (the fonts are ASCII). The secret addresses are kept only in NVS: they are never logged, shown on the clock or sent back by the setup page. Sunrise and sunset are fixed in `main/face_daylight.c` until the clock knows the date and location.
 
 ## Run on a Raspberry Pi
 
@@ -82,7 +85,7 @@ Replace PORT with the board's serial device.
 
 **Wi-Fi and network time.** Wi-Fi runs on the board's ESP32-C6, which the ESP32-P4 reaches over SDIO (CLK 18, CMD 19, D0–D3 14–17, C6 reset 54) through the `esp_hosted` and `esp_wifi_remote` components. Setup happens on the display: on first boot the clock shows a welcome page, then nearby networks (strongest first), a password keyboard with Show, and a time zone picker. Failures say why ("That password didn't work", "Can't find …") and offer the next step, and "Set the time by hand" is always available. The network and time zone are saved in NVS; later boots rejoin on their own. Settings → Time → **Wi-Fi** changes the network, the time zone or forgets the network. Only the time server is in `idf.py menuconfig` → **Clockline**.
 
-The C6 on our board shipped with old ESP-Hosted firmware (it reports version 0.0.0), so the log shows "major version mismatch". Wi-Fi works regardless.
+**Wi-Fi chip firmware.** The C6 on our board shipped with ESP-Hosted firmware that reports version 0.0.0. With the clock's ESP-Hosted 3.1.0 that pair sometimes stopped delivering data for good in the middle of a large download (the calendar), until a restart. `cpfw/` builds matching C6 firmware; with `cpfw/coprocessor.bin` in place, the clock's build includes it and installs it over SDIO at startup if the C6 reports a different version, then restarts. See `cpfw/README.md`. A fresh board needs this once; afterwards the boot log says "coprocessor=3.1.0 (match)".
 
 **Chip revision.** `sdkconfig.defaults` builds for ESP32-P4 revision v1.x (`CONFIG_ESP32P4_SELECTS_REV_LESS_V3`). The flash tool prints the chip's revision when it connects. If it says v3.x, replace the two `CONFIG_ESP32P4_*REV*` lines with the v3 settings, delete `sdkconfig`, and build again.
 
@@ -105,7 +108,12 @@ The project selects the 8.8-inch panel in the [Waveshare board support package](
 | `main/timezones.c` | Time zone list (POSIX rules) and the saved choice |
 | `main/Kconfig.projbuild` | ESP32: time server setting |
 | `main/settings.c` | 12/24-hour, alarm, night brightness, the nightstand window |
-| `main/events.c` | Sample appointments plus saved reminders |
+| `main/events.c` | Sample appointments, saved reminders and calendar events |
+| `main/cal.c` | iCalendar reader: streams a feed and expands the coming week's events |
+| `main/cal_esp.c` | ESP32: calendar downloads and the setup page |
+| `main/cal_stub.c` | Preview and Pi: stand-in calendar (`preview/caltest/sample.ics` in the preview) |
+| `main/cal_screen.c` | Calendar screen |
+| `main/cp_update.c` | ESP32: installs the Wi-Fi chip firmware from `cpfw/`, if built in |
 | `main/storage_nvs.c` | ESP32: NVS load and save |
 | `main/face_spectrum.c` … `face_daylight.c` | Spectrum Ruler, Walnut Day Bar, Glow Columns, Daylight Band |
 | `main/face_flap.c` … `face_tape.c` | Split-Flap, Sun Arc, Words, Lunar Phase, Typewriter Tape |
@@ -140,5 +148,7 @@ It simulates touches through a whole session and writes a PNG for each step:
 6. swipes down to Set time, and lets Settings close itself
 7. jumps to night (where a sideways swipe is ignored) and to the alarm time
 8. ends on an alert banner
+
+The preview links one sample calendar from `preview/caltest/sample.ics`; run with `CAL_NONE=1` to see the clock with none. `preview/caltest/run.sh` builds and runs the calendar reader's test.
 
 To see the newer faces at other times of day, list minutes in `FACES_AT`, for example `FACES_AT="330,442,1240" ./preview 885`: it draws faces 5–9 at each one (`out_at0330_4.raw` and so on).

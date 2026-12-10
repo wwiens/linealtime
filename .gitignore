@@ -16,3 +16,9 @@ preview/out_*.png
 linux/build/
 
 .DS_Store
+
+# Wi-Fi chip firmware image, built separately (see cpfw/README.md)
+cpfw/coprocessor.bin
+
+# Calendar reader test binary (preview/caltest/run.sh)
+preview/caltest/cal_test

@@ -1,0 +1,6 @@
+dependencies:
+  espressif/esp_hosted:
+    version: '3.1.0'
+    override_path: '../../managed_components/espressif__esp_hosted'
+  idf:
+    version: '>=5.5'

@@ -177,6 +177,11 @@ int main(int argc, char **argv)
     // Swipe up for settings, then add a reminder from 5:00 to 6:00 PM.
     swipe_up();
     dump("08_settings");
+    press(64 + 2 * (278 + 24) + 139, 104 + 276, 90);  // the Calendar card's button
+    run(1);
+    dump("08b_calendar");
+    press(1856 - 60, 56, 90);  // Done: back to Settings
+    run(1);
     add_reminder_open(); run(1);  // no longer on the Settings screen
     dump("09_add_reminder");
     drag(64 + (17 * 60 - 360) * 1792 / 1080, 64 + (18 * 60 - 360) * 1792 / 1080, 172);

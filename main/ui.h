@@ -147,12 +147,60 @@ void events_init(void);
 // Events on a weekday, sorted by start time. Returns the count.
 int events_on(int weekday, const day_event_t **out, int max);
 bool events_add(const day_event_t *e);
+// The linked calendars' week (day 0 is today); with none linked, the samples show.
+struct cal_occ_s;
+void events_set_week(const struct cal_occ_s *occ, int n, int today_weekday, bool any_linked);
+int events_all_day(int weekday, const char **titles, int max);  // all-day calendar events
 void events_remove(const day_event_t *e);
 int events_user_count(void);         // saved reminders
 // Drops "once" reminders that have ended.
 void events_tick(int weekday, int minute);
 // Bumps whenever events change, so faces know to rebuild.
 extern int events_version;
+
+// ---- Calendars ----------------------------------------------------------------
+// cal.c reads an iCalendar feed as it downloads and works out the coming week.
+typedef struct cal_feed cal_feed_t;
+typedef struct cal_occ_s {
+    int8_t day;          // 0 = today .. 6
+    bool all_day;
+    int16_t start, end;  // minutes of the day, in the clock's time
+    uint32_t color;
+    char title[sizeof(((day_event_t *)0)->title)];
+} cal_occ_t;
+// Events wholly outside [keep_from_day, keep_to_day] (days since 1970) are
+// dropped while reading.
+cal_feed_t *cal_feed_new(int32_t keep_from_day, int32_t keep_to_day);
+void cal_feed_put(cal_feed_t *f, const char *data, int len);
+void cal_feed_end(cal_feed_t *f);
+bool cal_feed_ok(const cal_feed_t *f);           // it was an iCalendar file
+const char *cal_feed_name(const cal_feed_t *f);  // X-WR-CALNAME, or ""
+void cal_feed_free(cal_feed_t *f);
+// Occurrences from today (days since 1970, in the clock's time) for 7 days.
+int cal_feed_week(const cal_feed_t *f, int32_t today, uint32_t color, cal_occ_t *out, int max);
+int32_t cal_today(void);
+int32_t cal_days(int year, int month, int day);
+
+// The linked calendars (cal_esp.c on the board, cal_stub.c elsewhere).
+enum { cal_max = 3, cal_url_max = 400 };
+enum { cal_never, cal_syncing, cal_ok, cal_no_network, cal_unreachable, cal_refused, cal_not_ical };
+typedef struct {
+    char name[32];        // from the calendar itself
+    uint32_t color;
+    int status;           // cal_*
+    int http;             // the HTTP status when refused
+    int64_t synced;       // time of the last good sync, 0 if never
+    int events;           // timed events this week
+} cal_info_t;
+extern const bool cal_supported;
+void cal_start(void);
+int cal_count(void);
+bool cal_info(int i, cal_info_t *out);
+void cal_poll(void);                     // main loop: picks up new downloads
+void cal_sync_now(void);
+// The setup page the clock serves while its Calendar screen is open.
+bool cal_server_start(char *address, int size);  // fills in "http://..."
+void cal_server_stop(void);
 
 // ---- Drawing helpers (ui_util.c) --------------------------------------------
 lv_obj_t *ui_screen(uint32_t bg);
@@ -208,10 +256,16 @@ void add_reminder_open(void);
 // Settings panel (settings_screen.c). It changes settings itself and asks the
 // screen manager to open the other screens.
 enum { settings_close, settings_set_time, settings_alarm, settings_reminders, settings_wifi,
-       settings_time_zone };
+       settings_time_zone, settings_calendar };
 lv_obj_t *settings_screen_create(void (*on_action)(int action));
 void settings_screen_open(void);
 void settings_screen_update(void);   // refresh the readouts
+
+// Calendar screen (cal_screen.c): the setup address and the linked calendars.
+lv_obj_t *cal_screen_create(void (*on_done)(void));
+void cal_screen_open(void);
+void cal_screen_tick(void);
+const char *cal_status_text(const cal_info_t *in, char *buf, int size);
 
 // Wi-Fi setup (wifi_setup.c): welcome, network list, password, connecting,
 // time zone. on_done(true) once the clock has network time and a time zone,

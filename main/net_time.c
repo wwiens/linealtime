@@ -3,6 +3,7 @@
 // saved in NVS; this file scans, joins, reconnects and reports why a join
 // failed. The UI polls net_status() and net_scan_results().
 #include "ui.h"
+#include "cp_update.h"
 #include <stdio.h>
 #include <string.h>
 #include <time.h>
@@ -195,6 +196,7 @@ void net_start(void)
         ESP_LOGE(tag, "Wi-Fi init failed: %s (is the C6 answering?)", esp_err_to_name(err));
         return;
     }
+    cp_update_check();  // restarts if it installs new Wi-Fi chip firmware
     esp_wifi_set_storage(WIFI_STORAGE_RAM);  // we keep the network ourselves
     const esp_timer_create_args_t targs = { .callback = retry, .name = "wifi_retry" };
     esp_timer_create(&targs, &retry_timer);
