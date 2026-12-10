@@ -166,9 +166,8 @@ int main(int argc, char **argv)
     tap("Save");
     run(3);
     // Swipe left through every face (the last swipe wraps to the first), then right.
-    const char *names[] = { "03_spectrum", "04_walnut", "05_glow", "06_daylight", "07_week",
-                            "07c_tide", "07d_flap", "07e_sun", "07f_words", "07g_orrery", "07h_moon",
-                            "07i_tape" };
+    const char *names[] = { "03_spectrum", "04_walnut", "05_glow", "06_daylight", "07_flap", "07b_sun",
+                            "07c_words", "07d_moon", "07e_tape" };
     for (int i = 0; i < ui_face_count(); ++i) { dump(names[i]); swipe_left(); }
     swipe_right();
     dump("07b_last_after_swipe_right");
@@ -276,7 +275,7 @@ int main(int argc, char **argv)
     for (; at && *at; at = strchr(at, ',') ? strchr(at, ',') + 1 : "") {
         int m = atoi(at);
         set_clock(m);
-        for (int f = 5; f < ui_face_count(); ++f) {
+        for (int f = 4; f < ui_face_count(); ++f) {
             ui_show_face(f);
             run(3);
             char n[48];

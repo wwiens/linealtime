@@ -14,14 +14,11 @@ There are no buttons on the faces. Everything is a swipe:
 2. **Walnut Day Bar.** A ruler on dark wood with Morning, Afternoon and Evening headers, and a medal-headed pin that walks along the day.
 3. **Glow Columns.** 24 hour tiles. Events fill the tiles they cover with a glow, a white line marks now, and the alarm time shows top right.
 4. **Daylight Band.** The day as a sky gradient through sunrise, noon and sunset. Past hours are shaded.
-5. **Week Strip.** Monday to Sunday as rows from 6 AM to midnight, with today highlighted.
-6. **Tide Line.** Water that fills the screen at noon and drains by midnight. The time floats just above the surface, and its reflection ripples in the water.
-7. **Split-Flap.** A departure board: hours, minutes, seconds, day and date on flaps that fall over when they change.
-8. **Sun Arc.** Hills under a sky whose colour follows the sun. The sun (or the moon, at night) crosses a real arc from today's sunrise to sunset, leaving a trail.
-9. **Words.** The time as a sentence: "It's just gone quarter past nine on a Tuesday morning." Changed words fade in.
-10. **Orrery.** The hour, minute and second as planets on brass orbits around a sun, read like clock hands.
-11. **Lunar Phase.** Tonight's moon with its real phase, how much is lit and the days to the next full and new moon.
-12. **Typewriter Tape.** Each minute is typed onto a paper ribbon that advances, the last few drifting off to the left. Quarter hours are in red.
+5. **Split-Flap.** A departure board: hours, minutes, seconds, day and date on flaps that fall over when they change.
+6. **Sun Arc.** Hills under a sky whose colour follows the sun. The sun (or the moon, at night) crosses a real arc from today's sunrise to sunset, leaving a trail.
+7. **Words.** The time as a sentence: "It's just gone quarter past nine on a Tuesday morning." Changed words fade in.
+8. **Lunar Phase.** Tonight's moon with its real phase, how much is lit and the days to the next full and new moon.
+9. **Typewriter Tape.** Each minute is typed onto a paper ribbon that advances, the last few drifting off to the left. Quarter hours are in red.
 
 Sun Arc, Lunar Phase and the date on Split-Flap and Typewriter Tape need the date, so they use network time; sunrise, sunset and the moon's side are worked out for the time zone's main city.
 
@@ -110,8 +107,8 @@ The project selects the 8.8-inch panel in the [Waveshare board support package](
 | `main/settings.c` | 12/24-hour, alarm, night brightness, the nightstand window |
 | `main/events.c` | Sample appointments plus saved reminders |
 | `main/storage_nvs.c` | ESP32: NVS load and save |
-| `main/face_spectrum.c` … `face_week.c` | The first five faces |
-| `main/face_tide.c` … `face_tape.c` | Tide Line, Split-Flap, Sun Arc, Words, Orrery, Lunar Phase, Typewriter Tape |
+| `main/face_spectrum.c` … `face_daylight.c` | Spectrum Ruler, Walnut Day Bar, Glow Columns, Daylight Band |
+| `main/face_flap.c` … `face_tape.c` | Split-Flap, Sun Arc, Words, Lunar Phase, Typewriter Tape |
 | `main/sky.c` | Sunrise, sunset and the moon's age from the date and time zone |
 | `main/nightstand.c` | Nightstand face |
 | `main/set_time.c` | Set Time and Alarm |
@@ -144,4 +141,4 @@ It simulates touches through a whole session and writes a PNG for each step:
 7. jumps to night (where a sideways swipe is ignored) and to the alarm time
 8. ends on an alert banner
 
-To see the newer faces at other times of day, list minutes in `FACES_AT`, for example `FACES_AT="330,442,1240" ./preview 885`: it draws faces 6–12 at each one (`out_at0330_5.raw` and so on).
+To see the newer faces at other times of day, list minutes in `FACES_AT`, for example `FACES_AT="330,442,1240" ./preview 885`: it draws faces 5–9 at each one (`out_at0330_4.raw` and so on).

@@ -7,7 +7,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 
-enum { face_count = 12 };
+enum { face_count = 9 };
 static face_t faces[face_count], night;
 static int active;
 static int last_minute = -1, last_version = -1;
@@ -259,8 +259,8 @@ static void draw_neighbour(int side)
     uint32_t t0 = lv_tick_get();
     f->update(clock_minute(), clock_second(), true);
     slide_prepare(side, f->screen);
-    static const char *names[] = { "Spectrum", "Walnut", "Glow", "Daylight", "Week", "Tide", "Split-flap",
-                                   "Sun arc", "Words", "Orrery", "Moon", "Tape" };
+    static const char *names[] = { "Spectrum", "Walnut", "Glow", "Daylight", "Split-flap", "Sun arc", "Words",
+                                   "Moon", "Tape" };
     char what[48];
     snprintf(what, sizeof what, "%s drawn off screen in", names[f - faces]);
     slide_log(what, (int)lv_tick_elaps(t0));
@@ -618,14 +618,11 @@ void ui_start(int64_t (*uptime_seconds)(void), void (*set_brightness_fn)(int per
     faces[1] = walnut_create();
     faces[2] = glow_create();
     faces[3] = daylight_create();
-    faces[4] = week_create();
-    faces[5] = tide_create();
-    faces[6] = flap_create();
-    faces[7] = sun_create();
-    faces[8] = words_create();
-    faces[9] = orrery_create();
-    faces[10] = moon_create();
-    faces[11] = tape_create();
+    faces[4] = flap_create();
+    faces[5] = sun_create();
+    faces[6] = words_create();
+    faces[7] = moon_create();
+    faces[8] = tape_create();
     night = nightstand_create();
     for (int i = 0; i < face_count; ++i) {
         lv_obj_add_flag(faces[i].screen, LV_OBJ_FLAG_CLICKABLE);
