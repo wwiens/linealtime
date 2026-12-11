@@ -344,7 +344,9 @@ face_t words_create(void);
 face_t moon_create(void);
 face_t world_create(void);           // World bands
 face_t board_create(void);           // World departures
-face_t gift_create(void);            // face_gift.c: private, only in builds that have it
+// face_gift.c: private faces, only in builds that have the file. Makes up to
+// max faces into out and returns how many.
+int gift_faces(face_t *out, int max);
 face_t tape_create(void);
 face_t nightstand_create(void);
 

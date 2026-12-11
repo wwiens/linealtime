@@ -167,8 +167,13 @@ int main(int argc, char **argv)
     run(3);
     // Swipe left through every face (the last swipe wraps to the first), then right.
     const char *names[] = { "03_spectrum", "04_walnut", "05_glow", "06_daylight", "07_flap", "07b_sun",
-                            "07c_words", "07d_moon", "07e_tape", "07f_world_bands", "07g_world_board", "07h_gift" };
-    for (int i = 0; i < ui_face_count(); ++i) { dump(names[i]); swipe_left(); }
+                            "07c_words", "07d_moon", "07e_tape", "07f_world_bands", "07g_world_board" };
+    for (int i = 0; i < ui_face_count(); ++i) {
+        char extra[32];
+        snprintf(extra, sizeof extra, "07z_private_%d", i - 11);
+        dump(i < 11 ? names[i] : extra);
+        swipe_left();
+    }
     swipe_right();
     dump("07b_last_after_swipe_right");
     press(900, 450, 90);  // a tap still steps to the next face
@@ -366,10 +371,12 @@ int main(int argc, char **argv)
         run(3);
         dump(f == 9 ? "21d_world_bands" : "21e_world_board");
     }
-    if (ui_face_count() > 11) {  // the private gift face, when it's there
-        ui_show_face(11);
+    for (int f = 11; f < ui_face_count(); ++f) {  // private faces, when they're there
+        char name[32];
+        snprintf(name, sizeof name, "21g_private_%d_workday", f - 11);
+        ui_show_face(f);
         run(3);
-        dump("21g_gift_workday");
+        dump(name);
     }
     set_clock(8 * 60 + 10);
     ui_show_face(9);
