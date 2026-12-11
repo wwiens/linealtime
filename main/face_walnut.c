@@ -26,6 +26,11 @@ static int x_for(int minute)
     return left + (int)((int64_t)(minute - start_min) * span_w / (end_min - start_min));
 }
 
+static int pin_x(void)
+{
+    return lv_obj_get_x(pin) + 36;
+}
+
 static void draw_pin_stem(lv_event_t *e)
 {
     lv_obj_t *obj = lv_event_get_target(e);
@@ -234,5 +239,5 @@ face_t walnut_create(void)
     lv_obj_set_y(readout, ui_height - 36 - font_jost_22.line_height);
 
     last_part = built_version = built_day = -1;
-    return (face_t){ scr, update };
+    return (face_t){ scr, update, pin_x };
 }

@@ -173,5 +173,5 @@ face_t moon_create(void)
     day_l = ui_label(scr, &font_inter_semibold_18, dim, 3, "");
     lv_obj_set_y(day_l, base + 36);
     drawn_step = -1;
-    return (face_t){ scr, update };
+    return (face_t){ scr, update, NULL };
 }

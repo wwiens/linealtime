@@ -286,6 +286,63 @@ int main(int argc, char **argv)
     set_clock(16 * 60);
     run(3);
     dump("19b_alarm_daytime");
+    // Focus timer: press and hold a face, pick 25 / 5, then the looks and states.
+    run(210);  // the alarm banner goes
+    ui_show_face(0);
+    run(3);
+    press(900, 300, 900);
+    dump("20a_focus_start");
+    tap("25 / 5");
+    run(4);
+    dump("20b_focus_line_start");
+    focus_debug_set(0, focus_work, 2, 18 * 60 + 24, false);
+    run(2);
+    dump("20c_focus_line");
+    tap("Tiles");
+    dump("20d_focus_tiles");
+    tap("Pause");
+    dump("20e_focus_tiles_paused");
+    tap("Resume");
+    focus_debug_set(0, focus_short_break, 2, 3 * 60 + 40, false);
+    run(2);
+    dump("20f_break_tiles");
+    tap("Line");
+    dump("20g_break_line");
+    focus_debug_set(1, focus_work, 1, 37 * 60 + 10, false);
+    swipe_left();  // a sideways swipe switches the look
+    dump("20h_tiles_50");
+    swipe_down();
+    // Back on the faces: the pill, and the round on today's timeline.
+    focus_debug_set(0, focus_work, 3, 18 * 60 + 24, false);
+    run(3);
+    for (int f = 0; f < ui_face_count(); ++f) {
+        ui_show_face(f);
+        run(3);
+        char n[32];
+        snprintf(n, sizeof n, "20i_pill_%d", f);
+        dump(n);
+    }
+    // Walnut's pin near the middle: the pill steps aside.
+    set_clock(14 * 60 + 40);
+    focus_debug_set(0, focus_work, 3, 18 * 60 + 24, false);
+    ui_show_face(1);
+    run(3);
+    dump("20i_pill_walnut_dodge");
+    set_clock(16 * 60);
+    // The round ends: a banner says the break has begun.
+    ui_show_face(0);
+    focus_debug_set(0, focus_work, 1, 1, false);
+    run(8);
+    dump("20j_break_banner");
+    swipe_up();
+    dump("20k_settings_focus_button");
+    tap("Focus timer");
+    dump("20l_focus_from_settings");
+    tap("Stop");
+    dump("20m_focus_stopped");
+    tap("Done");
+    run(3);
+    dump("20n_faces_after_stop");
     // FACES_AT="345,1020": also draw the newer faces at those minutes of day.
     const char *at = getenv("FACES_AT");
     for (; at && *at; at = strchr(at, ',') ? strchr(at, ',') + 1 : "") {

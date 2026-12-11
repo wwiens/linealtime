@@ -180,5 +180,5 @@ face_t sun_create(void)
     lv_obj_set_pos(rise_l, 64, ui_height - 44);
     set_l = ui_label(scr, &font_inter_semibold_14, 0xC9CED8, 3, "");
     lv_obj_set_y(set_l, ui_height - 44);
-    return (face_t){ scr, update };
+    return (face_t){ scr, update, NULL };
 }

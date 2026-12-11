@@ -137,5 +137,5 @@ face_t tape_create(void)
     typer = lv_timer_create(type_next, type_ms, NULL);
     lv_timer_pause(typer);
     shown_minute = -1;
-    return (face_t){ scr, update };
+    return (face_t){ scr, update, NULL };
 }

@@ -157,6 +157,34 @@ void events_tick(int weekday, int minute);
 // Bumps whenever events change, so faces know to rebuild.
 extern int events_version;
 
+// ---- Focus timer (focus.c) ----------------------------------------------------
+// Pomodoro rounds: focus, a short break, and after the last round a long break.
+enum { focus_off, focus_running, focus_paused };                 // states
+enum { focus_work, focus_short_break, focus_long_break };        // phases
+enum { focus_no_change = -1, focus_done = -2 };                  // focus_tick results
+enum { focus_rounds = 4, focus_preset_count = 2 };               // 25/5/15 and 50/10/30
+enum { focus_line, focus_tiles };                                // the Focus screen's looks
+enum { focus_color = 0xFF8A5C, focus_break_color = 0x5CD6A0 };
+typedef struct {
+    int state, phase, round, preset;
+    int left_s, total_s;          // of this phase
+    int next_phase, next_minutes; // next_phase -1 after the long break
+} focus_status_t;
+extern int focus_look;
+void focus_start(int preset);
+void focus_pause(bool pause);
+void focus_skip(void);
+void focus_stop(void);
+void focus_get(focus_status_t *out);
+// Main loop: the phase that just began, focus_done when the set ended, else focus_no_change.
+int focus_tick(void);
+int focus_phase_minutes(int preset, int phase);
+const char *focus_phase_name(int phase);           // "Focus", "Break", "Long break"
+const char *focus_left_text(int left_s, char *buf, size_t size);  // "18 min left"
+// The focus round under way, as an event on today's timeline.
+bool focus_today_block(day_event_t *out);
+void focus_debug_set(int preset, int phase, int round, int left_s, bool paused);  // preview tool
+
 // ---- Calendars ----------------------------------------------------------------
 // cal.c reads an iCalendar feed as it downloads and works out the coming week.
 typedef struct cal_feed cal_feed_t;
@@ -263,6 +291,9 @@ typedef struct {
     lv_obj_t *screen;
     // Called often; changed is true when the minute, day, events or settings changed.
     void (*update)(int minute, int second, bool changed);
+    // Optional: the x of something near the top centre that moves (Walnut's
+    // pin), for the focus pill to step aside from; -1 when nothing is there.
+    int (*top_busy_x)(void);
 } face_t;
 
 face_t spectrum_create(void);
@@ -287,7 +318,7 @@ void add_reminder_open(void);
 // Settings panel (settings_screen.c). It changes settings itself and asks the
 // screen manager to open the other screens.
 enum { settings_close, settings_set_time, settings_alarm, settings_reminders, settings_wifi,
-       settings_time_zone, settings_calendar, settings_software };
+       settings_time_zone, settings_calendar, settings_software, settings_focus };
 lv_obj_t *settings_screen_create(void (*on_action)(int action));
 void settings_screen_open(void);
 void settings_screen_update(void);   // refresh the readouts
@@ -300,6 +331,11 @@ const char *cal_status_text(const cal_info_t *in, char *buf, int size);
 
 // Software screen (update_screen.c): this version and the update page's address.
 lv_obj_t *update_screen_create(void (*on_done)(void));
+// Focus screen (focus_screen.c): start, watch and stop the focus timer.
+lv_obj_t *focus_screen_create(void (*on_done)(void));
+void focus_screen_open(void);
+void focus_screen_tick(void);
+bool focus_screen_showing(void);
 void update_screen_open(void);
 void update_screen_tick(void);
 

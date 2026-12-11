@@ -211,5 +211,5 @@ face_t flap_create(void)
     lv_obj_set_pos(l, x, 36);
 
     started = false;
-    return (face_t){ scr, update };
+    return (face_t){ scr, update, NULL };
 }

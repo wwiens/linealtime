@@ -144,5 +144,5 @@ face_t nightstand_create(void)
     footer = ui_label(scr, &font_bc_22, footer_c, 5, "");
     lv_obj_set_y(footer, ui_height - 64 - font_bc_22.line_height);
 
-    return (face_t){ scr, update };
+    return (face_t){ scr, update, NULL };
 }

@@ -149,5 +149,5 @@ face_t words_create(void)
     foot = ui_label(scr, &font_inter_semibold_14, small, 3, "");
     lv_obj_set_pos(foot, left, ui_height - 52);
     shown_n = 0;
-    return (face_t){ scr, update };
+    return (face_t){ scr, update, NULL };
 }

@@ -1,6 +1,6 @@
 # Lineal Time
 
-**A clock that shows the whole day as a line.** Lineal Time runs on a long, thin 8.8-inch touch panel (1920 × 480) and draws the day from left to right, so you can see at a glance how much of it has gone, what's coming up and how long until it starts. It has nine faces to swipe between, a dim red Nightstand mode for the bedroom, reminders, and Google Calendar sync.
+**A clock that shows the whole day as a line.** Lineal Time runs on a long, thin 8.8-inch touch panel (1920 × 480) and draws the day from left to right, so you can see at a glance how much of it has gone, what's coming up and how long until it starts. It has nine faces to swipe between, a dim red Nightstand mode for the bedroom, reminders, a focus timer, and Google Calendar sync.
 
 ![The Spectrum face: 72 quarter-hour segments from 6 AM to midnight, with today's events underneath](docs/screens/spectrum.png)
 
@@ -15,6 +15,7 @@ The UI is written in C with [LVGL 9.3](https://lvgl.io). You can also render eve
 
 - [The faces](#the-faces)
 - [Using the clock](#using-the-clock)
+- [Focus timer](#focus-timer)
 - [Hardware](#hardware)
 - [Set up on a Raspberry Pi](#set-up-on-a-raspberry-pi)
 - [Set up on the ESP32-P4 board](#set-up-on-the-esp32-p4-board)
@@ -61,10 +62,11 @@ There are no buttons on the faces. Everything is a swipe:
 - **Left / right:** the next or previous face.
 - **Up:** Settings.
 - **Down:** Set time (on the Pi, where the system keeps the time, this opens Settings).
+- **Press and hold:** the [focus timer](#focus-timer).
 
 ![Settings](docs/screens/settings.png)
 
-**Settings** has cards for Time (with Set time, Wi-Fi and the time zone on the ESP32), Calendar (ESP32), Clock format (12 or 24 hour), Night mode (the alarm: on/off and Edit) and Night brightness. Changes apply at once. Swipe down or tap Done to close it; it also closes itself after a minute without a touch. The **Software** button (ESP32) shows the version and handles [updates](#updates-over-wi-fi).
+**Settings** has cards for Time (with Set time, Wi-Fi and the time zone on the ESP32), Calendar (ESP32), Clock format (12 or 24 hour), Night mode (the alarm: on/off and Edit) and Night brightness. Changes apply at once. Swipe down or tap Done to close it; it also closes itself after a minute without a touch. The **Focus timer** button opens the [focus timer](#focus-timer), and the **Software** button (ESP32) shows the version and handles [updates](#updates-over-wi-fi).
 
 **Set time and Alarm.** Drag along the day (it snaps to 5 minutes) or use the Hour and Minute − / + buttons. Set time also asks for today's weekday; Alarm has an on/off switch instead.
 
@@ -73,6 +75,29 @@ There are no buttons on the faces. Everything is a swipe:
 Until a calendar is linked, a few sample appointments (Standup, Lunch, School pickup, Dinner, Trash out) appear alongside your reminders so the faces aren't empty. A day shows up to 48 events; on a very busy day, event names are shortened with "…" so they don't overlap.
 
 **What's saved.** Reminders, the alarm, 12/24-hour, night brightness, the time zone, Wi-Fi and calendars are saved and survive restarts (in NVS on the ESP32, in `/var/lib/linealtime` on the Pi).
+
+## Focus timer
+
+A Pomodoro timer: rounds of focus with short breaks between them, and a long break after the fourth round. Press and hold any face (or tap **Focus timer** in Settings) and pick a set:
+
+- **25 / 5:** 25 minute rounds, 5 minute breaks, then a 15 minute break.
+- **50 / 10:** 50 minute rounds, 10 minute breaks, then a 30 minute break.
+
+The Focus screen has two looks. Swipe sideways or tap Line / Tiles to switch.
+
+![Focus timer, Line look: an 18:24 countdown over a bar for this round, with the whole set of four rounds and their breaks as a line underneath](docs/screens/focus-line.png)
+
+**Line** shows the time left over a bar for this round, with the whole set underneath as a line of rounds and breaks, each as long as its minutes.
+
+![Focus timer, Tiles look: one tile per minute, the minutes gone dark from the left](docs/screens/focus-tiles.png)
+
+**Tiles** has a tile for each minute of the round. The minutes that have passed go dark from the left, and the minute under way drains from the top. Breaks are green.
+
+Pause, Skip and Stop are at the top right. Swipe down or tap Done to go back to the faces; the timer keeps running. While it runs, a pill at the top of every face says how long is left (tap it to open the Focus screen), and the round shows on today's timeline as a "Focus" event:
+
+![The Glow face during a focus round: a Focus pill at the top, and the round drawn in the 3 PM and 4 PM tiles](docs/screens/focus-on-glow.png)
+
+When a round or break ends, a banner says what's next (for example "Break · 5 min"), and at night the Nightstand brightens. There's no sound. The timer counts from the clock's uptime, so changing the time doesn't stretch or cut a round. It isn't saved: a restart stops it.
 
 ## Hardware
 
@@ -203,6 +228,7 @@ Everything under `main/` is shared by the ESP32 build, the Pi build and the prev
 | `main/face_*.c`, `main/nightstand.c` | The nine faces and the Nightstand |
 | `main/sky.c` | Sunrise, sunset and the moon's age from the date and time zone |
 | `main/settings_screen.c`, `set_time.c`, `add_reminder.c` | Settings, Set time / Alarm, Add reminder |
+| `main/focus.c`, `focus_screen.c` | The focus timer and its screen |
 | `main/settings.c`, `events.c` | Settings and the Nightstand window; reminders, samples and calendar events |
 | `main/clock.c`, `timezones.c` | The time and its formatting; the time zone list |
 | `main/cal.c` | iCalendar reader: streams a feed and expands the coming week |

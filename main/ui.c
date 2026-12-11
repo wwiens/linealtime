@@ -1,11 +1,12 @@
 // Screen manager. Swipe left/right (or tap) to switch faces, swipe up for the
-// settings panel, swipe down for Set time. At night the Nightstand face takes
+// settings panel, swipe down for Set time, press and hold for the focus timer. At night the Nightstand face takes
 // over; tapping it steps the brightness, and swiping sideways shows the day
 // faces until they go a minute untouched.
 #include "ui.h"
 #include "fonts/fonts.h"
 #include <stdio.h>
 #include <stdlib.h>
+#include <string.h>
 
 enum { face_count = 9 };
 static face_t faces[face_count], night;
@@ -21,6 +22,8 @@ static bool night_peek;
 enum { idle_ms = 60000 };  // settings, and day faces at night, give up after this
 static lv_obj_t *banner, *banner_dot, *banner_text;
 static lv_timer_t *banner_timer;
+// While the focus timer runs, a pill at the top of the faces says how long is left.
+static lv_obj_t *pill, *pill_dot, *pill_text;
 static void (*brightness)(int percent);
 static bool boot_picker;  // the untouched first-boot time picker is showing
 static int current_brightness = -1, alerted_stamp = -1, alarm_stamp = -1;
@@ -113,6 +116,72 @@ static void check_alerts(int day, int minute)
     alerted_stamp = stamp;
 }
 
+// ---- Focus timer -------------------------------------------------------------------
+static void open_focus(void)
+{
+    back_to_settings = false;
+    focus_screen_open();
+}
+
+static void pill_tapped(lv_event_t *e)
+{
+    (void)e;
+    if (!ui_swipe_taken()) open_focus();
+}
+
+// A round or break just began, or the set is done: say so, and wake the Nightstand.
+static void focus_changed(int what)
+{
+    focus_status_t s;
+    focus_get(&s);
+    char buf[64];
+    if (what == focus_done) snprintf(buf, sizeof buf, "Focus set done");
+    else if (what == focus_work) snprintf(buf, sizeof buf, "Focus \xC2\xB7 round %d of %d", s.round, focus_rounds);
+    else snprintf(buf, sizeof buf, "%s \xC2\xB7 %d min", focus_phase_name(what), s.total_s / 60);
+    show_banner(buf, what == focus_work ? focus_color : focus_break_color);
+    if (lv_screen_active() == night.screen) set_brightness(100);
+}
+
+static void update_pill(void)
+{
+    focus_status_t s;
+    focus_get(&s);
+    bool show = s.state != focus_off && showing_face() && lv_obj_has_flag(banner, LV_OBJ_FLAG_HIDDEN);
+    if (!show) {
+        lv_obj_add_flag(pill, LV_OBJ_FLAG_HIDDEN);
+        return;
+    }
+    char buf[48], left[24];
+    snprintf(buf, sizeof buf, "%s \xC2\xB7 %s", s.state == focus_paused ? "Paused" : focus_phase_name(s.phase),
+             focus_left_text(s.left_s, left, sizeof left));
+    if (strcmp(buf, lv_label_get_text(pill_text))) {
+        lv_label_set_text(pill_text, buf);
+        lv_obj_set_width(pill, 62 + ui_text_width(pill_text, buf));
+    }
+    // Centred, unless the face has something there (Walnut's pin): then beside it.
+    int w = lv_obj_get_width(pill), x = (ui_width - w) / 2;
+    face_t *f = lv_screen_active() == night.screen ? &night : &faces[active];
+    int busy = f->top_busy_x ? f->top_busy_x() : -1;
+    if (busy >= 0 && busy > x - 60 && busy < x + w + 60) x = busy < ui_width / 2 ? busy + 60 : busy - 60 - w;
+    lv_obj_set_x(pill, x);
+    uint32_t c = s.state == focus_paused ? 0x8E929C : s.phase == focus_work ? focus_color : focus_break_color;
+    lv_obj_set_style_border_color(pill, lv_color_hex(c), 0);
+    lv_obj_set_style_bg_color(pill_dot, lv_color_hex(c), 0);
+    lv_obj_remove_flag(pill, LV_OBJ_FLAG_HIDDEN);
+}
+
+static void build_pill(void)
+{
+    pill = ui_box(lv_layer_top(), 0, 14, 300, 44, 0x1D1F25, 22);
+    lv_obj_set_style_border_width(pill, 2, 0);
+    lv_obj_add_flag(pill, LV_OBJ_FLAG_CLICKABLE);
+    lv_obj_add_event_cb(pill, pill_tapped, LV_EVENT_CLICKED, NULL);
+    pill_dot = ui_box(pill, 20, (40 - 10) / 2, 10, 10, focus_color, LV_RADIUS_CIRCLE);
+    pill_text = ui_label(pill, &font_inter_18, 0xF2F3F5, 0, "");
+    lv_obj_set_pos(pill_text, 40, (40 - font_inter_18.line_height) / 2);
+    lv_obj_add_flag(pill, LV_OBJ_FLAG_HIDDEN);
+}
+
 // ---- Main loop ------------------------------------------------------------------
 static void keep_neighbours_ready(void);
 
@@ -147,6 +216,9 @@ static void tick(lv_timer_t *timer)
     update_tick();
     update_screen_tick();
     check_alerts(day, minute);
+    int focus_now = focus_tick();
+    if (focus_now != focus_no_change) focus_changed(focus_now);
+    focus_screen_tick();
 
     if (lv_screen_active() == settings_scr) {
         if (lv_display_get_inactive_time(NULL) > idle_ms) {
@@ -194,6 +266,13 @@ static void tick(lv_timer_t *timer)
     keep_neighbours_ready();
 }
 
+// The pill follows the faces even when tick() returns early (mid-slide it stays put).
+static void tick_all(lv_timer_t *timer)
+{
+    tick(timer);
+    update_pill();
+}
+
 static void tapped(lv_event_t *e)
 {
     (void)e;
@@ -201,6 +280,13 @@ static void tapped(lv_event_t *e)
     active = (active + 1) % face_count;
     go_home();
     tick(NULL);
+}
+
+static void held(lv_event_t *e)
+{
+    (void)e;
+    if (swallow_click || dragging) return;
+    open_focus();
 }
 
 static void night_tapped(lv_event_t *e)
@@ -577,6 +663,7 @@ static void settings_action(int action)
     else if (action == settings_time_zone) wifi_setup_open(setup_time_zone);
     else if (action == settings_calendar) cal_screen_open();
     else if (action == settings_software) update_screen_open();
+    else if (action == settings_focus) open_focus();
     else {
         go_home();
         tick(NULL);
@@ -640,6 +727,14 @@ static void calendar_done(void)
     screen_done(true);
 }
 
+// The Focus screen closes to the faces, wherever it was opened from.
+static void focus_done_cb(void)
+{
+    back_to_settings = false;
+    go_home();
+    tick(NULL);
+}
+
 // "Set the time by hand" from Wi-Fi setup.
 static void wifi_manual(void)
 {
@@ -670,6 +765,7 @@ void ui_start(int64_t (*uptime_seconds)(void), void (*set_brightness_fn)(int per
         lv_obj_add_flag(faces[i].screen, LV_OBJ_FLAG_CLICKABLE);
         lv_obj_add_event_cb(faces[i].screen, tapped, LV_EVENT_SHORT_CLICKED, NULL);
         lv_obj_add_event_cb(faces[i].screen, swiped, LV_EVENT_GESTURE, NULL);
+        lv_obj_add_event_cb(faces[i].screen, held, LV_EVENT_LONG_PRESSED, NULL);
     }
     // Slides follow the touch itself, whatever it lands on.
     for (touch = lv_indev_get_next(NULL); touch && lv_indev_get_type(touch) != LV_INDEV_TYPE_POINTER;)
@@ -689,14 +785,17 @@ void ui_start(int64_t (*uptime_seconds)(void), void (*set_brightness_fn)(int per
     lv_obj_add_flag(night.screen, LV_OBJ_FLAG_CLICKABLE);
     lv_obj_add_event_cb(night.screen, night_tapped, LV_EVENT_SHORT_CLICKED, NULL);
     lv_obj_add_event_cb(night.screen, swiped, LV_EVENT_GESTURE, NULL);
+    lv_obj_add_event_cb(night.screen, held, LV_EVENT_LONG_PRESSED, NULL);
 
     set_time_create(screen_done);
     wifi_setup_create(wifi_done, wifi_manual);
     add_reminder_create(screen_done);
     cal_screen_create(calendar_done);
     update_screen_create(calendar_done);
+    focus_screen_create(focus_done_cb);
     settings_scr = settings_screen_create(settings_action);
     build_banner();
+    build_pill();
     cal_start();
     update_start();
 
@@ -712,6 +811,6 @@ void ui_start(int64_t (*uptime_seconds)(void), void (*set_brightness_fn)(int per
         }
     }
     else go_home();
-    lv_timer_create(tick, 250, NULL);
-    tick(NULL);
+    lv_timer_create(tick_all, 250, NULL);
+    tick_all(NULL);
 }

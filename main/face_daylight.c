@@ -226,5 +226,5 @@ face_t daylight_create(void)
     sun_layer = ui_layer(scr);
 
     built_version = built_day = -1;
-    return (face_t){ scr, update };
+    return (face_t){ scr, update, NULL };
 }

@@ -192,5 +192,5 @@ face_t glow_create(void)
     lv_obj_set_y(remaining, ui_top_for_baseline(&font_inter_18, fb));
 
     built_version = built_day = last_hour = -1;
-    return (face_t){ scr, update };
+    return (face_t){ scr, update, NULL };
 }

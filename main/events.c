@@ -57,7 +57,7 @@ void events_init(void)
 
 int events_on(int weekday, const day_event_t **out, int max)
 {
-    static const day_event_t *found[sample_count + max_events + week_max];
+    static const day_event_t *found[sample_count + max_events + week_max + 1];
     int n = 0;
     uint8_t bit = (uint8_t)(1 << weekday);
     if (!linked)
@@ -67,6 +67,8 @@ int events_on(int weekday, const day_event_t **out, int max)
         if (all[i].days & bit) found[n++] = &all[i];
     for (int i = 0; i < week_n; ++i)
         if (week[i].days & bit) found[n++] = &week[i];
+    static day_event_t focus_block;  // the focus round under way, today
+    if (focus_today_block(&focus_block) && (focus_block.days & bit)) found[n++] = &focus_block;
     // Sort by start (insertion sort; lists are short).
     for (int i = 1; i < n; ++i)
         for (int j = i; j > 0 && found[j - 1]->start > found[j]->start; --j) {

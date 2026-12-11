@@ -184,5 +184,5 @@ face_t spectrum_create(void)
 
     lit_upto = current = -2;
     last_hour = built_version = built_day = -1;
-    return (face_t){ scr, update };
+    return (face_t){ scr, update, NULL };
 }
