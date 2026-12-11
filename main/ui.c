@@ -220,7 +220,7 @@ static void tick(lv_timer_t *timer)
     if (focus_now != focus_no_change) focus_changed(focus_now);
     focus_screen_tick();
 
-    if (lv_screen_active() == settings_scr) {
+    if (settings_screen_showing()) {
         if (lv_display_get_inactive_time(NULL) > idle_ms) {
             back_to_settings = false;
             go_home();
@@ -302,10 +302,11 @@ static void night_tapped(lv_event_t *e)
 // Left/right: next/previous face. Up: settings. Down: Set time (the Pi has no
 // manual time, so down opens settings there too).
 
-static void open_settings(void)
+// fresh: from a face, so the main page; else back to the page that was open.
+static void open_settings(bool fresh)
 {
     back_to_settings = false;
-    settings_screen_open();
+    settings_screen_open(fresh);
 }
 
 static void open_from_face(bool down);
@@ -345,7 +346,7 @@ static void open_from_face(bool down)
         if (net_time_now(&sec, &day)) wifi_setup_open(setup_networks);
         else set_time_open(true);
     } else {
-        open_settings();
+        open_settings(true);
     }
 }
 
@@ -605,7 +606,7 @@ static void land(int r, bool draw_ahead)
     if (vertical) {
         vertical = false;
         if (r == slide_back) {  // put back the screen it started from
-            if (slide_origin == settings_scr) open_settings();
+            if (slide_origin == settings_scr) open_settings(false);
             else go_home();
         }
         update_showing();
@@ -696,7 +697,7 @@ static void screen_done(bool saved)
     }
     boot_picker = false;
     if (back_to_settings) {
-        open_settings();
+        open_settings(false);
         return;
     }
     go_home();
@@ -715,7 +716,7 @@ static void wifi_done(bool online)
     }
     boot_picker = false;
     if (back_to_settings) {
-        open_settings();
+        open_settings(false);
         return;
     }
     go_home();

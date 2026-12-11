@@ -320,7 +320,8 @@ void add_reminder_open(void);
 enum { settings_close, settings_set_time, settings_alarm, settings_reminders, settings_wifi,
        settings_time_zone, settings_calendar, settings_software, settings_focus };
 lv_obj_t *settings_screen_create(void (*on_action)(int action));
-void settings_screen_open(void);
+void settings_screen_open(bool fresh);  // fresh: the main page, else the page last shown
+bool settings_screen_showing(void);     // either page
 void settings_screen_update(void);   // refresh the readouts
 
 // Calendar screen (cal_screen.c): the setup address and the linked calendars.

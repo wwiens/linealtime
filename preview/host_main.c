@@ -137,7 +137,7 @@ int main(int argc, char **argv)
     tap("Central");
     run(3);
     dump("00i_after_setup");
-    settings_screen_open();
+    settings_screen_open(true);
     run(1);
     dump("00i2_settings_online");
     // From Settings: the connected network opens its details, and Forget asks first.
@@ -177,17 +177,17 @@ int main(int argc, char **argv)
     // Swipe up for settings, then add a reminder from 5:00 to 6:00 PM.
     swipe_up();
     dump("08_settings");
-    press(64 + 2 * (278 + 24) + 139, 104 + 276, 90);  // the Calendar card's button
+    tap("Manage");
     run(1);
     dump("08b_calendar");
-    press(1856 - 60, 56, 90);  // Done: back to Settings
-    run(1);
-    press(1430, 56, 90);  // Software, in the header
+    tap("Done");  // back to Settings
+    tap("Install update");
     run(1);
     dump("08c_software");
-    press(1856 - 60, 56, 90);  // Done: back to Settings
-    run(1);
-    add_reminder_open(); run(1);  // no longer on the Settings screen
+    tap("Done");  // back to Settings
+    tap("Time and night mode");
+    dump("08d_time_page");
+    tap("Add reminder");
     dump("09_add_reminder");
     drag(64 + (17 * 60 - 360) * 1792 / 1080, 64 + (18 * 60 - 360) * 1792 / 1080, 172);
     tap("Workout");
@@ -214,6 +214,9 @@ int main(int argc, char **argv)
     }
     tap("Add to day");
     run(3);
+    dump("12a_time_page_with_reminder");
+    tap("Done");
+    run(3);
     dump("12_spectrum_with_reminder");
     swipe_left();
     dump("12b_walnut_with_reminder");  // 5:00 and 6:30 labels stagger
@@ -221,12 +224,12 @@ int main(int argc, char **argv)
 
     // Re-open it from settings and tap the saved one to delete it.
     swipe_up();
-    add_reminder_open(); run(1);  // no longer on the Settings screen
+    tap("Time and night mode");
+    tap("Edit reminders");
     press(64 + (17 * 60 + 30 - 360) * 1792 / 1080, 172, 90);
     dump("13_delete_reminder");
     tap("Cancel");
     run(2);
-    swipe_up();
 
     // Alarm editor from settings, then change settings on the panel.
     tap("Edit");
@@ -239,6 +242,9 @@ int main(int argc, char **argv)
     tap("12-hour");
     tap("Off");  // alarm back on
     tap("25%");
+    swipe_down();  // back to the main page
+    run(2);
+    dump("14b2_settings_after_back");
     swipe_down();  // closes settings
     run(2);
     dump("14c_after_swipe_down_close");
@@ -336,7 +342,7 @@ int main(int argc, char **argv)
     dump("20j_break_banner");
     swipe_up();
     dump("20k_settings_focus_button");
-    tap("Focus timer");
+    tap("Open");
     dump("20l_focus_from_settings");
     tap("Stop");
     dump("20m_focus_stopped");

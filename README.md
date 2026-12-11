@@ -64,13 +64,17 @@ There are no buttons on the faces. Everything is a swipe:
 - **Down:** Set time (on the Pi, where the system keeps the time, this opens Settings).
 - **Press and hold:** the [focus timer](#focus-timer).
 
-![Settings](docs/screens/settings.png)
+![Settings: cards for Time, Wi-Fi, Calendar, Focus timer and Software](docs/screens/settings.png)
 
-**Settings** has cards for Time (with Set time, Wi-Fi and the time zone on the ESP32), Calendar (ESP32), Clock format (12 or 24 hour), Night mode (the alarm: on/off and Edit) and Night brightness. Changes apply at once. Swipe down or tap Done to close it; it also closes itself after a minute without a touch. The **Focus timer** button opens the [focus timer](#focus-timer), and the **Software** button (ESP32) shows the version and handles [updates](#updates-over-wi-fi).
+**Settings** has a card each for Time, Wi-Fi, Calendar, the [focus timer](#focus-timer) and Software, with a status on each (Connected, Synced, Running). Wi-Fi, Calendar and Software are ESP32 only. Start a focus set straight from its card, or open the one running. **Software** shows the version and handles [updates](#updates-over-wi-fi). Swipe down or tap Done to close Settings; it also closes itself after a minute without a touch.
+
+![Time and night mode: cards for Time, Clock format, Night mode, Night brightness and Reminders](docs/screens/settings-time.png)
+
+**Time and night mode** (from the Time card) has the time (Set time, or the time zone once Wi-Fi keeps the time), Clock format (12 or 24 hour), Night mode (the alarm: on/off and Edit), Night brightness and Reminders. Changes apply at once. Swipe down or tap Settings to go back.
 
 **Set time and Alarm.** Drag along the day (it snaps to 5 minutes) or use the Hour and Minute − / + buttons. Set time also asks for today's weekday; Alarm has an on/off switch instead.
 
-**Reminders.** In Settings, add a reminder: drag across the day to choose when, then pick a label (Custom… opens a keyboard), a colour, a repeat (Once, Weekdays or Daily) and an alert (at the start, 10 minutes before, or none). Tap one of your reminders on the track to delete it. Alerts show as a banner for a minute; tap it to dismiss it. A "Once" reminder is removed after it ends.
+**Reminders.** In Settings → Time and night mode, add a reminder: drag across the day to choose when, then pick a label (Custom… opens a keyboard), a colour, a repeat (Once, Weekdays or Daily) and an alert (at the start, 10 minutes before, or none). Tap one of your reminders on the track to delete it. Alerts show as a banner for a minute; tap it to dismiss it. A "Once" reminder is removed after it ends.
 
 Until a calendar is linked, a few sample appointments (Standup, Lunch, School pickup, Dinner, Trash out) appear alongside your reminders so the faces aren't empty. A day shows up to 48 events; on a very busy day, event names are shortened with "…" so they don't overlap.
 
