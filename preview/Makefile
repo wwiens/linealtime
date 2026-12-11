@@ -5,7 +5,7 @@ LV=../managed_components/lvgl__lvgl
 SRC=$(shell find $(LV)/src -name '*.c') $(wildcard ../main/*.c) $(wildcard ../main/fonts/*.c) host_main.c
 SRC:=$(filter-out ../main/main.c ../main/storage_nvs.c ../main/net_time.c ../main/slide_esp.c ../main/cal_esp.c ../main/cp_update.c ../main/update_esp.c,$(SRC))
 OBJ=$(patsubst %.c,build/%.o,$(subst ../,,$(SRC)))
-CFLAGS=-O1 -I. -I$(LV) -I../main -DLV_CONF_INCLUDE_SIMPLE -Wall -Wno-unused-parameter -DCAL_FIXTURE='"caltest/sample.ics"'
+CFLAGS=-O1 -I. -I$(LV) -I../main -DLV_CONF_INCLUDE_SIMPLE -Wall -Wno-unused-parameter -DCAL_FIXTURE='"caltest/sample.ics"' $(if $(wildcard ../main/face_gift.c),-DLINEALTIME_GIFT_FACE=1)
 preview: $(OBJ)
 	cc -o $@ $^ -lm
 build/%.o: ../%.c

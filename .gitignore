@@ -20,5 +20,8 @@ linux/build/
 # Wi-Fi chip firmware image, built separately (see cpfw/README.md)
 cpfw/coprocessor.bin
 
+# A private face (a gift), built when present but never published
+main/face_gift.c
+
 # Calendar reader test binary (preview/caltest/run.sh)
 preview/caltest/cal_test

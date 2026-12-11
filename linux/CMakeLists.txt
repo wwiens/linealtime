@@ -20,6 +20,10 @@ list(REMOVE_ITEM UI_SRCS ${MAIN}/main.c ${MAIN}/storage_nvs.c ${MAIN}/lv_mem_psr
 add_executable(linealtime main_linux.c storage_file.c ${UI_SRCS} ${LVGL_SRCS})
 target_include_directories(linealtime PRIVATE ${CMAKE_CURRENT_SOURCE_DIR} ${lvgl_SOURCE_DIR} ${MAIN})
 target_compile_definitions(linealtime PRIVATE LV_CONF_INCLUDE_SIMPLE LINEALTIME_SYSTEM_TIME)
+# A private face kept out of the repository (see .gitignore): built only when present.
+if(EXISTS ${MAIN}/face_gift.c)
+    target_compile_definitions(linealtime PRIVATE LINEALTIME_GIFT_FACE)
+endif()
 target_compile_options(linealtime PRIVATE -Wall -Wno-unused-parameter)
 target_link_libraries(linealtime PRIVATE m)
 install(TARGETS linealtime DESTINATION bin)

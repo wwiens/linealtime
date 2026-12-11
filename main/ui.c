@@ -8,8 +8,9 @@
 #include <stdlib.h>
 #include <string.h>
 
-enum { face_count = 11 };
-static face_t faces[face_count], night;
+enum { max_faces = 12 };
+static int face_count = 11;  // and the gift face, when it's built in
+static face_t faces[max_faces], night;
 static int active;
 static int last_minute = -1, last_version = -1;
 static bool force;
@@ -383,7 +384,7 @@ static void draw_neighbour(int side)
     f->update(clock_minute(), clock_second(), true);
     slide_prepare(side, f->screen);
     static const char *names[] = { "Spectrum", "Walnut", "Glow", "Daylight", "Split-flap", "Sun arc", "Words",
-                                   "Moon", "Tape", "World bands", "World departures" };
+                                   "Moon", "Tape", "World bands", "World departures", "Gift" };
     char what[48];
     snprintf(what, sizeof what, "%s drawn off screen in", names[f - faces]);
     slide_log(what, (int)lv_tick_elaps(t0));
@@ -766,6 +767,9 @@ void ui_start(int64_t (*uptime_seconds)(void), void (*set_brightness_fn)(int per
     faces[8] = tape_create();
     faces[9] = world_create();
     faces[10] = board_create();
+#ifdef LINEALTIME_GIFT_FACE
+    faces[face_count++] = gift_create();
+#endif
     night = nightstand_create();
     for (int i = 0; i < face_count; ++i) {
         lv_obj_add_flag(faces[i].screen, LV_OBJ_FLAG_CLICKABLE);
