@@ -1,7 +1,7 @@
 file(GLOB FONT_SRCS "fonts/*.c")
 idf_component_register(
     SRCS "main.c" "slide_esp.c" "ui.c" "clock.c" "settings.c" "events.c" "storage_nvs.c" "ui_util.c"
-         "face_spectrum.c" "face_walnut.c" "face_glow.c" "face_daylight.c" "face_flap.c" "face_sun.c" "face_words.c" "face_moon.c" "face_tape.c" "sky.c"
+         "face_spectrum.c" "face_walnut.c" "face_glow.c" "face_daylight.c" "face_flap.c" "face_sun.c" "face_words.c" "face_moon.c" "face_tape.c" "face_world.c" "face_board.c" "flap_tiles.c" "world.c" "world_screen.c" "sky.c"
          "cal.c" "cal_esp.c" "cal_screen.c" "update_esp.c" "update_screen.c" "focus.c" "focus_screen.c"
          "nightstand.c" "set_time.c" "add_reminder.c" "settings_screen.c" "lv_mem_psram.c" "ui_keyboard.c"
          "net_time.c" "wifi_setup.c" "timezones.c" "cp_update.c"

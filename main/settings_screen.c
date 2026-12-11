@@ -1,7 +1,8 @@
 // Settings: swipe up from a face to open it. The main page has a card each for
 // Time, Wi-Fi, Calendar, the focus timer and Software (Wi-Fi, Calendar and
 // Software where the board has them). The Time card opens the Time page: the
-// time, clock format, night mode, night brightness and reminders. Swipe down
+// time, clock format, night mode, night brightness, reminders and the world
+// clock's places. Swipe down
 // or tap Done to close; on the Time page, swipe down or tap Settings to go back.
 #include "ui.h"
 #include "fonts/fonts.h"
@@ -19,7 +20,8 @@ enum { bg = 0x0B0B0D, card_bg = 0x141519, amber = 0xFFB15C, amber_pressed = 0xE8
        off = 0x3A3D45, good = 0x7EE08A };
 // Each card's colour, used for its icon and status.
 enum { c_time = 0xFFB15C, c_wifi = 0x5AA9FF, c_cal = 0xB59CFF, c_focus = focus_color, c_soft = 0x4FD1C5,
-       c_format = 0x7FB2FF, c_night = 0x9B8CFF, c_bright = 0xFFD66B, c_remind = 0x7EE08A };
+       c_format = 0x7FB2FF, c_night = 0x9B8CFF, c_bright = 0xFFD66B, c_remind = 0x7EE08A,
+       c_world = 0x5CC8E8 };
 
 typedef struct {
     lv_obj_t *scr;
@@ -42,6 +44,7 @@ static lv_obj_t *format_icon, *format_value, *format_sub, *format_btn[2], *forma
 static lv_obj_t *alarm_value, *alarm_ampm, *alarm_sub, *alarm_sw_bg, *alarm_sw_knob, *alarm_sw_lbl;
 static lv_obj_t *night_value, *night_sub, *night_btn[night_level_count], *night_lbl[night_level_count];
 static lv_obj_t *remind_value, *remind_sub, *remind_btn_lbl;
+static lv_obj_t *world_value, *world_sub;
 
 static uint32_t mix(uint32_t a, uint32_t b, int pct)  // pct of a over b
 {
@@ -144,7 +147,8 @@ static lv_obj_t *arc(lv_obj_t *tile, int cx, int cy, int r, int w, int a0, int a
     return a;
 }
 
-enum { icon_clock, icon_wifi, icon_cal, icon_focus, icon_soft, icon_format, icon_moon, icon_sun, icon_remind };
+enum { icon_clock, icon_wifi, icon_cal, icon_focus, icon_soft, icon_format, icon_moon, icon_sun, icon_remind,
+       icon_globe };
 
 static lv_obj_t *draw_icon(lv_obj_t *tile, int kind, uint32_t c, uint32_t tile_bg)
 {
@@ -153,6 +157,7 @@ static lv_obj_t *draw_icon(lv_obj_t *tile, int kind, uint32_t c, uint32_t tile_b
     static const lv_point_precise_t head[] = { { 18, 25 }, { 26, 33 }, { 34, 25 } };
     static const lv_point_precise_t base[] = { { 14, 40 }, { 38, 40 } };
     static const lv_point_precise_t rim[] = { { 12, 34 }, { 40, 34 } };
+    static const lv_point_precise_t equator[] = { { 12, 26 }, { 40, 26 } };
     static const lv_point_precise_t rays[8][2] = {
         { { 37, 26 }, { 42, 26 } }, { { 15, 26 }, { 10, 26 } }, { { 26, 37 }, { 26, 42 } },
         { { 26, 15 }, { 26, 10 } }, { { 34, 34 }, { 37, 37 } }, { { 18, 34 }, { 15, 37 } },
@@ -210,6 +215,13 @@ static lv_obj_t *draw_icon(lv_obj_t *tile, int kind, uint32_t c, uint32_t tile_b
         ui_box(tile, 23, 37, 6, 6, c, LV_RADIUS_CIRCLE);
         ui_box(tile, 24, 9, 4, 6, c, 2);
         break;
+    case icon_globe: {
+        ring(tile, 11, 11, 30, 3, c);
+        lv_obj_t *o = ring(tile, 19, 11, 14, 3, c);
+        lv_obj_set_height(o, 30);
+        stroke(tile, equator, 2, c, 3);
+        break;
+    }
     }
     return NULL;
 }
@@ -455,7 +467,7 @@ static void build_main(void)
 // ---- Time page -----------------------------------------------------------------------
 static void build_time(void)
 {
-    page_init(&time_pg, 5);
+    page_init(&time_pg, 6);
     page_t *p = &time_pg;
     // Back to Settings, then the page's name
     int bw = 22 + 8 + 12 + ui_font_text_width(&font_inter_18, 0, "Settings") + 26;
@@ -517,6 +529,12 @@ static void build_time(void)
     remind_value = big_text(p, c);
     remind_sub = sub_label(p, c);
     card_button(c, pad, inner, "Add reminder", settings_reminders, act, &remind_btn_lbl);
+
+    // World clock: the places the World bands and World departures faces show
+    c = card(p, icon_globe, c_world, "World clock", NULL, NULL);
+    world_value = big_text(p, c);
+    world_sub = sub_label(p, c);
+    card_button(c, pad, inner, "Choose places", settings_world, act, NULL);
 }
 
 lv_obj_t *settings_screen_create(void (*on_action)(int action))
@@ -642,6 +660,22 @@ static void show_reminders(void)
     lv_label_set_text(remind_sub, count ? "None left today" : "Add one and it shows on every face");
 }
 
+static void show_world(void)
+{
+    world_city_t c[1 + world_max];
+    int n = world_cities(c, 1 + world_max) - 1;
+    char buf[96] = "";
+    snprintf(buf, sizeof buf, n == 1 ? "%d place" : "%d places", n);
+    lv_label_set_text(world_value, n ? buf : "None");
+    lv_obj_set_style_text_color(world_value, lv_color_hex(n ? text : muted), 0);
+    buf[0] = 0;
+    for (int i = 1; i <= n; ++i) {
+        size_t len = strlen(buf);
+        snprintf(buf + len, sizeof buf - len, "%s%s", i > 1 ? ", " : "", c[i].name);
+    }
+    lv_label_set_text(world_sub, n ? buf : "Shown on the two world faces");
+}
+
 void settings_screen_update(void)
 {
     char buf[48], a[16], b[16];
@@ -673,6 +707,7 @@ void settings_screen_update(void)
     show_focus();
     show_software();
     show_reminders();
+    show_world();
 
     lv_label_set_text(format_icon, clock_24h ? "24" : "12");
     lv_obj_center(format_icon);

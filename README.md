@@ -1,6 +1,6 @@
 # Lineal Time
 
-**A clock that shows the whole day as a line.** Lineal Time runs on a long, thin 8.8-inch touch panel (1920 × 480) and draws the day from left to right, so you can see at a glance how much of it has gone, what's coming up and how long until it starts. It has nine faces to swipe between, a dim red Nightstand mode for the bedroom, reminders, a focus timer, and Google Calendar sync.
+**A clock that shows the whole day as a line.** Lineal Time runs on a long, thin 8.8-inch touch panel (1920 × 480) and draws the day from left to right, so you can see at a glance how much of it has gone, what's coming up and how long until it starts. It has eleven faces to swipe between, including two world clocks, a dim red Nightstand mode for the bedroom, reminders, a focus timer, and Google Calendar sync.
 
 ![The Spectrum face: 72 quarter-hour segments from 6 AM to midnight, with today's events underneath](docs/screens/spectrum.png)
 
@@ -42,8 +42,12 @@ Swipe left or right to change face (a tap also goes to the next one). Every face
 | ![Words](docs/screens/words.png) | **Words.** The time as a sentence, like "It's just gone quarter past nine on a Tuesday morning". |
 | ![Lunar Phase](docs/screens/lunar-phase.png) | **Lunar Phase.** Tonight's moon with its real phase, how much of it is lit, and the days to the next full and new moon. |
 | ![Typewriter Tape](docs/screens/typewriter-tape.png) | **Typewriter Tape.** Each minute is typed onto a paper ribbon that advances; quarter hours are in red. |
+| ![World Bands](docs/screens/world-bands.png) | **World Bands.** A 24-hour line for here and up to three other places, lined up so one line marks now through them all. Each hour is shaded night, daylight or working hours (9 to 5, Monday to Friday) for that place. A green underline shows the hours you're both working. |
+| ![World Departures](docs/screens/world-departures.png) | **World Departures.** An airport board with each place's local time and whether it's today, tomorrow or yesterday there, on flaps that fall as the minutes change. |
 
 Sun, moon and date details need to know the date, so they use network time (always available on the Pi). Sunrise, sunset and the moon are worked out for the chosen time zone's main city.
+
+The two world clocks show the places chosen under Settings → Time and night mode → **World clock** (London, Tokyo and New York until you choose). Pick up to three of the 20 time zones; each follows its own daylight saving rules.
 
 ### Nightstand
 
@@ -70,7 +74,7 @@ There are no buttons on the faces. Everything is a swipe:
 
 ![Time and night mode: cards for Time, Clock format, Night mode, Night brightness and Reminders](docs/screens/settings-time.png)
 
-**Time and night mode** (from the Time card) has the time (Set time, or the time zone once Wi-Fi keeps the time), Clock format (12 or 24 hour), Night mode (the alarm: on/off and Edit), Night brightness and Reminders. Changes apply at once. Swipe down or tap Settings to go back.
+**Time and night mode** (from the Time card) has the time (Set time, or the time zone once Wi-Fi keeps the time), Clock format (12 or 24 hour), Night mode (the alarm: on/off and Edit), Night brightness, Reminders and World clock (the places the world faces show). Changes apply at once. Swipe down or tap Settings to go back.
 
 **Set time and Alarm.** Drag along the day (it snaps to 5 minutes) or use the Hour and Minute − / + buttons. Set time also asks for today's weekday; Alarm has an on/off switch instead.
 
@@ -229,7 +233,8 @@ Everything under `main/` is shared by the ESP32 build, the Pi build and the prev
 | File | What it does |
 | --- | --- |
 | `main/ui.c` | Screen manager: swipes, faces, alert and alarm banners, Nightstand switching |
-| `main/face_*.c`, `main/nightstand.c` | The nine faces and the Nightstand |
+| `main/face_*.c`, `main/nightstand.c` | The eleven faces and the Nightstand |
+| `main/world.c`, `world_screen.c`, `flap_tiles.c` | World clock places and times; picking places; split-flap tiles |
 | `main/sky.c` | Sunrise, sunset and the moon's age from the date and time zone |
 | `main/settings_screen.c`, `set_time.c`, `add_reminder.c` | Settings, Set time / Alarm, Add reminder |
 | `main/focus.c`, `focus_screen.c` | The focus timer and its screen |

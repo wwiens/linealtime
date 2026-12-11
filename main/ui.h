@@ -32,6 +32,9 @@ extern const char *const month_long[12];
 // False (and 6:30 / 18:30) when the date isn't known; both 0 or 1440 in
 // polar night or midnight sun.
 bool sky_sun_times(int *rise, int *set);
+// The same for any place, given its local time's offset from UTC in minutes.
+bool sky_sun_times_at(float lat, float lon, int utc_offset, int *rise, int *set);
+int sky_utc_offset(void);            // this clock's local time minus UTC, in minutes
 // The moon's age in days since new (0 .. 29.53); false when the date isn't known.
 bool sky_moon_age(double *age);
 // True south of the equator, where the moon's lit side is mirrored.
@@ -156,6 +159,30 @@ void events_remove(const day_event_t *e);
 void events_tick(int weekday, int minute);
 // Bumps whenever events change, so faces know to rebuild.
 extern int events_version;
+
+// ---- World clock (world.c) ------------------------------------------------------
+// Here, then up to world_max other time zones chosen in Settings.
+enum { world_max = 3 };
+typedef struct {
+    char name[24];      // "London"; "Here" for this clock when its zone isn't known
+    int zone;           // index into tz_zones, -1 for "Here"
+    bool home;
+    int offset;         // local time minus UTC, minutes, now (with daylight saving)
+    int minute;         // local time of day
+    int day;            // -1 yesterday, 0 today, 1 tomorrow, compared with here
+    int weekday;        // 0 = Monday
+    int rise, set;      // today's sunrise and sunset there, local minutes
+    int shift;          // its time minus this clock's, minutes
+} world_city_t;
+void world_load(void);
+int world_cities(world_city_t *out, int max);  // here first
+bool world_chosen(int zone);
+bool world_toggle(int zone);                     // false when already full
+int world_choice_count(void);
+// Local time minus UTC (minutes) for a POSIX TZ rule at a UTC time.
+int world_tz_offset(const char *posix, int64_t utc);
+// Whether a local minute on a local weekday is working time (9 to 5, Monday to Friday).
+bool world_working(int minute, int weekday);
 
 // ---- Focus timer (focus.c) ----------------------------------------------------
 // Pomodoro rounds: focus, a short break, and after the last round a long break.
@@ -286,6 +313,17 @@ lv_obj_t *ui_button(lv_obj_t *parent, int x, int y, int w, int h, uint32_t fill,
 // "Part of day" name for a minute.
 const char *ui_part_of_day(int minute);
 
+// Split-flap tiles (flap_tiles.c): one character each, flipping when it changes.
+typedef struct {
+    lv_obj_t *box, *top_l, *bot_l, *flap, *flap_l;
+    const lv_font_t *font;
+    int w, h;
+    char shown[4], target[4];
+} flap_tile_t;
+void flap_tile_make(flap_tile_t *t, lv_obj_t *parent, int x, int y, int w, int h, const lv_font_t *font);
+void flap_tile_show(flap_tile_t *t, const char *text, bool animate);
+void flap_tile_color(flap_tile_t *t, uint32_t color);
+
 // ---- Screens ----------------------------------------------------------------
 typedef struct {
     lv_obj_t *screen;
@@ -304,6 +342,8 @@ face_t flap_create(void);
 face_t sun_create(void);
 face_t words_create(void);
 face_t moon_create(void);
+face_t world_create(void);           // World bands
+face_t board_create(void);           // World departures
 face_t tape_create(void);
 face_t nightstand_create(void);
 
@@ -318,7 +358,7 @@ void add_reminder_open(void);
 // Settings panel (settings_screen.c). It changes settings itself and asks the
 // screen manager to open the other screens.
 enum { settings_close, settings_set_time, settings_alarm, settings_reminders, settings_wifi,
-       settings_time_zone, settings_calendar, settings_software, settings_focus };
+       settings_time_zone, settings_calendar, settings_software, settings_focus, settings_world };
 lv_obj_t *settings_screen_create(void (*on_action)(int action));
 void settings_screen_open(bool fresh);  // fresh: the main page, else the page last shown
 bool settings_screen_showing(void);     // either page
@@ -332,6 +372,10 @@ const char *cal_status_text(const cal_info_t *in, char *buf, int size);
 
 // Software screen (update_screen.c): this version and the update page's address.
 lv_obj_t *update_screen_create(void (*on_done)(void));
+// World clock places (world_screen.c): pick the places the world faces show.
+lv_obj_t *world_screen_create(void (*on_done)(void));
+void world_screen_open(void);
+void world_screen_tick(void);
 // Focus screen (focus_screen.c): start, watch and stop the focus timer.
 lv_obj_t *focus_screen_create(void (*on_done)(void));
 void focus_screen_open(void);

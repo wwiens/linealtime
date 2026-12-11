@@ -167,7 +167,7 @@ int main(int argc, char **argv)
     run(3);
     // Swipe left through every face (the last swipe wraps to the first), then right.
     const char *names[] = { "03_spectrum", "04_walnut", "05_glow", "06_daylight", "07_flap", "07b_sun",
-                            "07c_words", "07d_moon", "07e_tape" };
+                            "07c_words", "07d_moon", "07e_tape", "07f_world_bands", "07g_world_board" };
     for (int i = 0; i < ui_face_count(); ++i) { dump(names[i]); swipe_left(); }
     swipe_right();
     dump("07b_last_after_swipe_right");
@@ -349,6 +349,27 @@ int main(int argc, char **argv)
     tap("Done");
     run(3);
     dump("20n_faces_after_stop");
+    // World clock: choose places from Settings, then the two world faces.
+    swipe_up();
+    tap("Time and night mode");
+    dump("21a_time_page_world_card");
+    tap("Choose places");
+    dump("21b_world_places");
+    tap("Eastern");  // remove New York
+    tap("India");    // add Mumbai
+    tap("Pacific");  // full: says so
+    dump("21c_world_places_full");
+    tap("Done");
+    tap("Done");
+    for (int f = 9; f < 11; ++f) {
+        ui_show_face(f);
+        run(3);
+        dump(f == 9 ? "21d_world_bands" : "21e_world_board");
+    }
+    set_clock(8 * 60 + 10);
+    ui_show_face(9);
+    run(3);
+    dump("21f_world_bands_morning");
     // FACES_AT="345,1020": also draw the newer faces at those minutes of day.
     const char *at = getenv("FACES_AT");
     for (; at && *at; at = strchr(at, ',') ? strchr(at, ',') + 1 : "") {

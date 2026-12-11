@@ -8,7 +8,7 @@
 #include <stdlib.h>
 #include <string.h>
 
-enum { face_count = 9 };
+enum { face_count = 11 };
 static face_t faces[face_count], night;
 static int active;
 static int last_minute = -1, last_version = -1;
@@ -219,6 +219,7 @@ static void tick(lv_timer_t *timer)
     int focus_now = focus_tick();
     if (focus_now != focus_no_change) focus_changed(focus_now);
     focus_screen_tick();
+    world_screen_tick();
 
     if (settings_screen_showing()) {
         if (lv_display_get_inactive_time(NULL) > idle_ms) {
@@ -382,7 +383,7 @@ static void draw_neighbour(int side)
     f->update(clock_minute(), clock_second(), true);
     slide_prepare(side, f->screen);
     static const char *names[] = { "Spectrum", "Walnut", "Glow", "Daylight", "Split-flap", "Sun arc", "Words",
-                                   "Moon", "Tape" };
+                                   "Moon", "Tape", "World bands", "World departures" };
     char what[48];
     snprintf(what, sizeof what, "%s drawn off screen in", names[f - faces]);
     slide_log(what, (int)lv_tick_elaps(t0));
@@ -665,6 +666,7 @@ static void settings_action(int action)
     else if (action == settings_calendar) cal_screen_open();
     else if (action == settings_software) update_screen_open();
     else if (action == settings_focus) open_focus();
+    else if (action == settings_world) world_screen_open();
     else {
         go_home();
         tick(NULL);
@@ -750,6 +752,7 @@ void ui_start(int64_t (*uptime_seconds)(void), void (*set_brightness_fn)(int per
     clock_init(uptime_seconds);
     settings_load();
     tz_load();
+    world_load();
     events_init();
 
     faces[0] = spectrum_create();
@@ -761,6 +764,8 @@ void ui_start(int64_t (*uptime_seconds)(void), void (*set_brightness_fn)(int per
     faces[6] = words_create();
     faces[7] = moon_create();
     faces[8] = tape_create();
+    faces[9] = world_create();
+    faces[10] = board_create();
     night = nightstand_create();
     for (int i = 0; i < face_count; ++i) {
         lv_obj_add_flag(faces[i].screen, LV_OBJ_FLAG_CLICKABLE);
@@ -794,6 +799,7 @@ void ui_start(int64_t (*uptime_seconds)(void), void (*set_brightness_fn)(int per
     cal_screen_create(calendar_done);
     update_screen_create(calendar_done);
     focus_screen_create(focus_done_cb);
+    world_screen_create(calendar_done);
     settings_scr = settings_screen_create(settings_action);
     build_banner();
     build_pill();

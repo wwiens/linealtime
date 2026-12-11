@@ -7,7 +7,7 @@
 static const double pi = 3.14159265358979;
 
 // Local time minus UTC, in minutes, right now.
-static int utc_offset(void)
+int sky_utc_offset(void)
 {
     time_t t = time(NULL);
     struct tm l, g;
@@ -21,18 +21,23 @@ static int utc_offset(void)
 
 bool sky_sun_times(int *rise, int *set)
 {
+    const tz_zone_t *z = &tz_zones[tz_current()];
+    return sky_sun_times_at(z->lat, z->lon, sky_utc_offset(), rise, set);
+}
+
+bool sky_sun_times_at(float lat_deg, float lon_deg, int offset, int *rise, int *set)
+{
     int yday;
     *rise = 6 * 60 + 30;
     *set = 18 * 60 + 30;
     if (!clock_date(NULL, NULL, NULL, &yday)) return false;
-    const tz_zone_t *z = &tz_zones[tz_current()];
     // NOAA's approximation: the equation of time and the sun's declination.
     double g = 2 * pi / 365 * yday;
     double eqt = 229.18 * (0.000075 + 0.001868 * cos(g) - 0.032077 * sin(g) - 0.014615 * cos(2 * g) -
                            0.040849 * sin(2 * g));
     double decl = 0.006918 - 0.399912 * cos(g) + 0.070257 * sin(g) - 0.006758 * cos(2 * g) +
                   0.000907 * sin(2 * g) - 0.002697 * cos(3 * g) + 0.00148 * sin(3 * g);
-    double lat = z->lat * pi / 180;
+    double lat = lat_deg * pi / 180;
     double c = cos(90.833 * pi / 180) / (cos(lat) * cos(decl)) - tan(lat) * tan(decl);
     if (c >= 1) {  // the sun stays down
         *rise = *set = 720;
@@ -44,7 +49,7 @@ bool sky_sun_times(int *rise, int *set)
         return true;
     }
     double ha = acos(c) * 180 / pi;
-    int noon = (int)lround(720 - 4 * z->lon - eqt) + utc_offset();
+    int noon = (int)lround(720 - 4 * lon_deg - eqt) + offset;
     *rise = ((noon - (int)lround(4 * ha)) % 1440 + 1440) % 1440;
     *set = ((noon + (int)lround(4 * ha)) % 1440 + 1440) % 1440;
     return true;
