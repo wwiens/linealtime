@@ -59,6 +59,8 @@ bool update_server_start(char *address, int size)
 }
 
 void update_server_stop(void) {}
+bool update_wants_dark(void) { return false; }
+void update_is_dark(bool dark) { (void)dark; }
 
 void update_get_status(update_status_t *out)
 {

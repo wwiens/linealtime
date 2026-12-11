@@ -110,6 +110,18 @@ static void keep_neighbours_ready(void);
 static void tick(lv_timer_t *timer)
 {
     (void)timer;
+    // A new version is arriving: screen off until it fails (on success the clock restarts).
+    static int lit = -1;  // brightness to go back to while dark
+    if (update_wants_dark() != (lit >= 0)) {
+        if (lit < 0) {
+            lit = current_brightness < 0 ? 100 : current_brightness;
+            set_brightness(0);
+        } else {
+            set_brightness(lit);
+            lit = -1;
+        }
+        update_is_dark(lit >= 0);
+    }
     // Nothing may redraw mid-slide: the panel is showing the slide, not the screen.
     if (dragging || slide_busy()) return;
     wifi_setup_tick();

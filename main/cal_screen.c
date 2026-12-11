@@ -12,7 +12,7 @@ enum { bg = 0x0B0B0D, card_bg = 0x141519, amber = 0xFFB15C, amber_pressed = 0xE8
        muted = 0x8E929C, text = 0xF2F3F5, line = 0x2A2C33, btn_bg = 0x16171B };
 enum { idle_close_ms = 5 * 60 * 1000 };
 
-static lv_obj_t *scr, *address, *address_note, *dots[cal_max], *names[cal_max], *states[cal_max], *empty_name,
+static lv_obj_t *scr, *address, *address_note, *qr, *dots[cal_max], *names[cal_max], *states[cal_max], *empty_name,
     *empty_state, *sync_btn;
 static void (*done)(void);
 static bool serving;
@@ -98,6 +98,9 @@ lv_obj_t *cal_screen_create(void (*on_done)(void))
     // How to link one
     int lw = split - left - gap / 2;
     lv_obj_t *c = panel(left, lw);
+    // A phone can scan this instead of typing the address.
+    int qr_size = card_h - 2 * pad;
+    qr = ui_qr(c, lw - pad - qr_size, pad, qr_size);
     lv_obj_set_pos(ui_label(c, &font_inter_15, muted, 2, "LINK A GOOGLE CALENDAR"), pad, 28);
     lv_obj_t *l = ui_label(c, &font_inter_22, text, 0, "On a phone or computer on the same Wi-Fi, open");
     lv_obj_set_pos(l, pad, 72);
@@ -105,7 +108,7 @@ lv_obj_t *cal_screen_create(void (*on_done)(void))
     lv_obj_set_pos(address, pad - 2, 112);
     address_note = ui_label(c, &font_inter_18, muted, 0, "");
     lv_obj_set_pos(address_note, pad, 196);
-    lv_obj_set_width(address_note, lw - 2 * pad);
+    lv_obj_set_width(address_note, lw - 3 * pad - qr_size);
     lv_label_set_long_mode(address_note, LV_LABEL_LONG_MODE_WRAP);
     l = ui_label(c, &font_inter_18, muted, 0, "The page works while this screen is open.");
     lv_obj_set_pos(l, pad, card_h - pad - font_inter_18.line_height);
@@ -160,11 +163,13 @@ void cal_screen_open(void)
     serving = cal_server_start(addr, sizeof addr);
     if (serving) {
         lv_label_set_text(address, addr);
+        ui_qr_set(qr, addr);
         lv_obj_set_style_text_color(address, lv_color_hex(amber), 0);
         lv_label_set_text(address_note, "Then paste the calendar's secret address in iCal format. "
                                         "The page shows where to find it in Google Calendar.");
     } else {
         lv_label_set_text(address, "Not online");
+        ui_qr_set(qr, NULL);
         lv_obj_set_style_text_color(address, lv_color_hex(muted), 0);
         lv_label_set_text(address_note, "The clock needs Wi-Fi to link a calendar. Set it up in Settings, "
                                         "then come back here.");

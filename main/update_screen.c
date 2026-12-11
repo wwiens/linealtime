@@ -11,7 +11,7 @@ enum { bg = 0x0B0B0D, card_bg = 0x141519, amber = 0xFFB15C, amber_pressed = 0xE8
        muted = 0x8E929C, text = 0xF2F3F5, line = 0x2A2C33, track = 0x24262C, good = 0x8FD694 };
 enum { idle_close_ms = 5 * 60 * 1000 };
 
-static lv_obj_t *scr, *address, *address_note, *version, *built, *chip, *note, *state, *bar, *bar_fill;
+static lv_obj_t *scr, *address, *address_note, *qr, *version, *built, *chip, *note, *state, *bar, *bar_fill;
 static void (*done)(void);
 static bool serving;
 static int bar_w;
@@ -73,12 +73,15 @@ lv_obj_t *update_screen_create(void (*on_done)(void))
     // Where to send a new version
     int lw = split - left - gap / 2;
     lv_obj_t *c = panel(left, lw);
+    // A phone can scan this instead of typing the address.
+    int qr_size = card_h - 2 * pad;
+    qr = ui_qr(c, lw - pad - qr_size, pad, qr_size);
     lv_obj_set_pos(ui_label(c, &font_inter_15, muted, 2, "INSTALL A NEW VERSION"), pad, 28);
     lv_obj_t *l = ui_label(c, &font_inter_22, text, 0, "On a computer on the same Wi-Fi, open");
     lv_obj_set_pos(l, pad, 72);
     address = ui_label(c, &font_inter_light_44, amber, 0, "");
     lv_obj_set_pos(address, pad - 2, 112);
-    address_note = wrapped(c, &font_inter_18, muted, pad, 196, lw - 2 * pad);
+    address_note = wrapped(c, &font_inter_18, muted, pad, 196, lw - 3 * pad - qr_size);
     l = ui_label(c, &font_inter_18, muted, 0, "The page works while this screen is open.");
     lv_obj_set_pos(l, pad, card_h - pad - font_inter_18.line_height);
 
@@ -130,11 +133,13 @@ void update_screen_open(void)
     serving = update_server_start(addr, sizeof addr);
     if (serving) {
         lv_label_set_text(address, addr);
+        ui_qr_set(qr, addr);
         lv_obj_set_style_text_color(address, lv_color_hex(amber), 0);
-        lv_label_set_text(address_note, "Then choose the firmware file. The clock installs it and restarts. "
-                                        "If the new version doesn't work, it goes back to this one.");
+        lv_label_set_text(address_note, "Then choose the firmware file. If the new version doesn't work, "
+                                        "the clock goes back to this one.");
     } else {
         lv_label_set_text(address, "Not online");
+        ui_qr_set(qr, NULL);
         lv_obj_set_style_text_color(address, lv_color_hex(muted), 0);
         lv_label_set_text(address_note, "The clock needs Wi-Fi to receive a new version. Set it up in "
                                         "Settings, then come back here.");

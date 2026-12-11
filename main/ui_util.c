@@ -129,3 +129,21 @@ const char *ui_part_of_day(int minute)
     return minute < 5 * 60 ? "Night" : minute < 720 ? "Morning" : minute < 1080 ? "Afternoon"
                                                                                 : "Evening";
 }
+
+lv_obj_t *ui_qr(lv_obj_t *parent, int x, int y, int size)
+{
+    lv_obj_t *tile = ui_box(parent, x, y, size, size, 0xFFFFFF, 16);
+    lv_obj_t *qr = lv_qrcode_create(tile);
+    lv_qrcode_set_size(qr, size - 2 * 20);
+    lv_qrcode_set_dark_color(qr, lv_color_hex(0x000000));
+    lv_qrcode_set_light_color(qr, lv_color_hex(0xFFFFFF));
+    lv_obj_center(qr);
+    lv_obj_add_flag(tile, LV_OBJ_FLAG_HIDDEN);
+    return tile;
+}
+
+void ui_qr_set(lv_obj_t *tile, const char *text)
+{
+    lv_obj_update_flag(tile, LV_OBJ_FLAG_HIDDEN, !text);
+    if (text) lv_qrcode_update(lv_obj_get_child(tile, 0), text, strlen(text));
+}

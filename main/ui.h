@@ -221,10 +221,16 @@ const char *update_chip_version(void);  // the Wi-Fi chip's firmware, or ""
 bool update_server_start(char *address, int size);
 void update_server_stop(void);
 void update_get_status(update_status_t *out);
+// The panel flickers while a new version arrives, so the screen goes dark for it.
+bool update_wants_dark(void);  // main loop: turn the backlight off (true) or back on
+void update_is_dark(bool dark); // main loop: the backlight now matches
 
 // ---- Drawing helpers (ui_util.c) --------------------------------------------
 lv_obj_t *ui_screen(uint32_t bg);
 lv_obj_t *ui_box(lv_obj_t *parent, int x, int y, int w, int h, uint32_t color, int radius);
+// A QR code on a white tile (phones need the light margin to read it); hidden until set.
+lv_obj_t *ui_qr(lv_obj_t *parent, int x, int y, int size);
+void ui_qr_set(lv_obj_t *tile, const char *text);  // NULL hides it
 lv_obj_t *ui_layer(lv_obj_t *parent);  // transparent full-size holder
 lv_obj_t *ui_label(lv_obj_t *parent, const lv_font_t *font, uint32_t color, int letter_space,
                    const char *text);

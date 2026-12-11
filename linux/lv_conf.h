@@ -21,5 +21,6 @@
 #define LV_LINUX_FBDEV_BUFFER_COUNT 2
 #define LV_LINUX_FBDEV_BUFFER_SIZE 120
 #define LV_USE_EVDEV 1
+#define LV_USE_QRCODE 1  // the setup pages' address
 
 #endif

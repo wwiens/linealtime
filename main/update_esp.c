@@ -23,6 +23,8 @@
 #include "esp_ota_ops.h"
 #include "esp_system.h"
 #include "esp_timer.h"
+#include "freertos/FreeRTOS.h"
+#include "freertos/task.h"
 
 static const char *tag = "update";
 const bool update_supported = true;
@@ -37,6 +39,11 @@ static httpd_handle_t server;
 static volatile int state = update_waiting, percent;
 static const char *volatile why = "";
 static bool stop_wanted;  // the screen closed while a file was arriving
+// The panel flickers while a file arrives and is written, so the screen goes
+// dark for the install: the upload asks, the main loop does it and answers.
+static volatile bool dark_wanted, dark;
+bool update_wants_dark(void) { return dark_wanted; }
+void update_is_dark(bool d) { dark = d; }
 
 // ---- This version ----------------------------------------------------------------
 void update_start(void)
@@ -161,6 +168,7 @@ static void restart(void *arg)
 static esp_err_t fail(httpd_req_t *r, esp_ota_handle_t h, const char *reason)
 {
     if (h) esp_ota_abort(h);
+    dark_wanted = false;  // the screen comes back to say why
     why = reason;
     state = update_failed;
     ESP_LOGW(tag, "Update refused: %s", reason);
@@ -218,6 +226,9 @@ static esp_err_t upload(httpd_req_t *r)
     }
     char version[33];
     snprintf(version, sizeof version, "%.32s", ad->version);
+    // Screen off before the rest arrives; the main loop answers within a tick.
+    dark_wanted = true;
+    for (int i = 0; i < 40 && !dark; i++) vTaskDelay(pdMS_TO_TICKS(25));
 
     esp_ota_handle_t h = 0;
     esp_err_t err = esp_ota_begin(slot, OTA_WITH_SEQUENTIAL_WRITES, &h);
