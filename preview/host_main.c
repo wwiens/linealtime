@@ -182,6 +182,11 @@ int main(int argc, char **argv)
     dump("08b_calendar");
     press(1856 - 60, 56, 90);  // Done: back to Settings
     run(1);
+    press(1430, 56, 90);  // Software, in the header
+    run(1);
+    dump("08c_software");
+    press(1856 - 60, 56, 90);  // Done: back to Settings
+    run(1);
     add_reminder_open(); run(1);  // no longer on the Settings screen
     dump("09_add_reminder");
     drag(64 + (17 * 60 - 360) * 1792 / 1080, 64 + (18 * 60 - 360) * 1792 / 1080, 172);

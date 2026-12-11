@@ -202,6 +202,26 @@ void cal_sync_now(void);
 bool cal_server_start(char *address, int size);  // fills in "http://..."
 void cal_server_stop(void);
 
+// Software updates over Wi-Fi (update_esp.c on the board, update_stub.c elsewhere).
+// The clock accepts a new version only while its Software screen is open.
+enum { update_waiting, update_receiving, update_installed, update_failed };
+typedef struct {
+    int state;          // update_*
+    int percent;        // while receiving
+    const char *why;    // when failed
+} update_status_t;
+extern const bool update_supported;
+void update_start(void);       // at boot: notes whether this version is new or a rollback
+void update_tick(void);        // main loop: confirms a new version once it has proved itself
+const char *update_version(void);       // this version, e.g. "e09d0af"
+const char *update_built(void);         // "Dec 10 2026, 3:05 PM"
+const char *update_note(void);          // "Updated from ...", "Went back to ...", or ""
+bool update_note_is_problem(void);
+const char *update_chip_version(void);  // the Wi-Fi chip's firmware, or ""
+bool update_server_start(char *address, int size);
+void update_server_stop(void);
+void update_get_status(update_status_t *out);
+
 // ---- Drawing helpers (ui_util.c) --------------------------------------------
 lv_obj_t *ui_screen(uint32_t bg);
 lv_obj_t *ui_box(lv_obj_t *parent, int x, int y, int w, int h, uint32_t color, int radius);
@@ -256,7 +276,7 @@ void add_reminder_open(void);
 // Settings panel (settings_screen.c). It changes settings itself and asks the
 // screen manager to open the other screens.
 enum { settings_close, settings_set_time, settings_alarm, settings_reminders, settings_wifi,
-       settings_time_zone, settings_calendar };
+       settings_time_zone, settings_calendar, settings_software };
 lv_obj_t *settings_screen_create(void (*on_action)(int action));
 void settings_screen_open(void);
 void settings_screen_update(void);   // refresh the readouts
@@ -266,6 +286,11 @@ lv_obj_t *cal_screen_create(void (*on_done)(void));
 void cal_screen_open(void);
 void cal_screen_tick(void);
 const char *cal_status_text(const cal_info_t *in, char *buf, int size);
+
+// Software screen (update_screen.c): this version and the update page's address.
+lv_obj_t *update_screen_create(void (*on_done)(void));
+void update_screen_open(void);
+void update_screen_tick(void);
 
 // Wi-Fi setup (wifi_setup.c): welcome, network list, password, connecting,
 // time zone. on_done(true) once the clock has network time and a time zone,

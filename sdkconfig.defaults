@@ -26,3 +26,7 @@ CONFIG_HTTPD_MAX_REQ_HDR_LEN=2048
 # three duplicate ACKs instead of waiting out a retransmit timer.
 CONFIG_LWIP_TCP_WND_DEFAULT=23040
 CONFIG_LWIP_TCP_RECVMBOX_SIZE=32
+
+# Updates over Wi-Fi: a new version must prove itself (see main/update_esp.c),
+# or the bootloader goes back to the previous one.
+CONFIG_BOOTLOADER_APP_ROLLBACK_ENABLE=y

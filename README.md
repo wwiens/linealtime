@@ -30,6 +30,7 @@ Sun Arc, Lunar Phase and the date on Split-Flap and Typewriter Tape need the dat
 - **Set time.** Drag the track (it snaps to 5 minutes) or use the Hour and Minute − / + buttons, then pick today's weekday. The 24-hour toggle applies everywhere. On boot this screen opens first.
 - **Alarm.** The same screen with an Alarm on/off switch in place of the weekdays.
 - **Calendar** (ESP32). Links up to three Google calendars. While this screen is open, the clock serves a setup page at the address it shows (http://, on your Wi-Fi). On a computer, open it and paste the calendar's **Secret address in iCal format** (Google Calendar → Settings → the calendar → Integrate calendar). The screen lists each calendar with its state ("9 events this week · updated 3:05 PM", "Not allowed · link the secret iCal address" and so on) and has Sync now. It closes itself after five minutes without a touch, and the page stops with it.
+- **Software** (ESP32, the button beside "Swipe down to close" in Settings). Shows the version, its build date and the Wi-Fi chip firmware, and while it is open serves a page for installing a new version (see *Updates over Wi-Fi*). It notes when a new version has just been confirmed or was rolled back.
 - **Add reminder.** Drag across the day to choose when, then pick a label (Custom… opens a keyboard), a colour, a repeat (Once, Weekdays or Daily) and an alert (At start, 10 min before or None). **Tap one of your own reminders on the track to delete it.** Alerts show as a banner for a minute, and you can tap the banner to dismiss it.
 
 ## Timekeeping and storage
@@ -87,6 +88,15 @@ Replace PORT with the board's serial device.
 
 **Wi-Fi chip firmware.** The C6 on our board shipped with ESP-Hosted firmware that reports version 0.0.0. With the clock's ESP-Hosted 3.1.0 that pair sometimes stopped delivering data for good in the middle of a large download (the calendar), until a restart. `cpfw/` builds matching C6 firmware; with `cpfw/coprocessor.bin` in place, the clock's build includes it and installs it over SDIO at startup if the C6 reports a different version, then restarts. See `cpfw/README.md`. A fresh board needs this once; afterwards the boot log says "coprocessor=3.1.0 (match)".
 
+**Updates over Wi-Fi.** `partitions.csv` has two 7 MB app slots (`ota_0`, `ota_1`) and `otadata`, and the bootloader has rollback on (`CONFIG_BOOTLOADER_APP_ROLLBACK_ENABLE`). A board flashed before the two slots existed needs one USB flash (`idf.py -p PORT flash`) to get the new partition table; Wi-Fi, calendars and settings in NVS stay. After that, open Settings → **Software** on the clock and either open the address it shows in a browser and pick `build/clockline.bin`, or run:
+
+```sh
+tools/send_update.sh CLOCK-ADDRESS            # sends build/clockline.bin
+tools/send_update.sh CLOCK-ADDRESS other.bin
+```
+
+The page only accepts uploads while the Software screen is open. The clock checks that the file is Clockline firmware for this chip before writing it to the other slot, verifies it, and restarts into it. The new version runs on trial: it is confirmed once it has run for 30 seconds and rejoined Wi-Fi (or no network is saved). If it crashes or reboots before then, or can't rejoin Wi-Fi within 3 minutes, the clock goes back to the previous version and the Software screen says so. Opening the serial monitor resets the board, so don't attach it during that 30-second trial, or the reset counts as a failure.
+
 **Chip revision.** `sdkconfig.defaults` builds for ESP32-P4 revision v1.x (`CONFIG_ESP32P4_SELECTS_REV_LESS_V3`). The flash tool prints the chip's revision when it connects. If it says v3.x, replace the two `CONFIG_ESP32P4_*REV*` lines with the v3 settings, delete `sdkconfig`, and build again.
 
 The project selects the 8.8-inch panel in the [Waveshare board support package](https://components.espressif.com/components/waveshare/esp32_p4_platform/versions/2.0.1) and rotates the native portrait output 90 degrees. LVGL allocates from PSRAM (`main/lv_mem_psram.c`, `CONFIG_LV_USE_CUSTOM_MALLOC`), because the screens need far more than LVGL's default 64 KB pool.
@@ -113,7 +123,11 @@ The project selects the 8.8-inch panel in the [Waveshare board support package](
 | `main/cal_esp.c` | ESP32: calendar downloads and the setup page |
 | `main/cal_stub.c` | Preview and Pi: stand-in calendar (`preview/caltest/sample.ics` in the preview) |
 | `main/cal_screen.c` | Calendar screen |
-| `main/cp_update.c` | ESP32: installs the Wi-Fi chip firmware from `cpfw/`, if built in |
+| `main/cp_update.c` | ESP32: reads the Wi-Fi chip's firmware version and installs the one from `cpfw/`, if built in |
+| `main/update_esp.c` | ESP32: updates over Wi-Fi (upload page, install, trial and rollback) |
+| `main/update_stub.c` | Preview and Pi: stand-in update state |
+| `main/update_screen.c` | Software screen |
+| `tools/send_update.sh` | Sends a firmware file to the clock's update page |
 | `main/storage_nvs.c` | ESP32: NVS load and save |
 | `main/face_spectrum.c` … `face_daylight.c` | Spectrum Ruler, Walnut Day Bar, Glow Columns, Daylight Band |
 | `main/face_flap.c` … `face_tape.c` | Split-Flap, Sun Arc, Words, Lunar Phase, Typewriter Tape |
@@ -149,6 +163,6 @@ It simulates touches through a whole session and writes a PNG for each step:
 7. jumps to night (where a sideways swipe is ignored) and to the alarm time
 8. ends on an alert banner
 
-The preview links one sample calendar from `preview/caltest/sample.ics`; run with `CAL_NONE=1` to see the clock with none. `preview/caltest/run.sh` builds and runs the calendar reader's test.
+The preview links one sample calendar from `preview/caltest/sample.ics`; run with `CAL_NONE=1` to see the clock with none. `preview/caltest/run.sh` builds and runs the calendar reader's test. The Software screen is `out_08c_software`; set `UPDATE_DEMO` to `receiving`, `installed`, `failed` or `rollback` to see its other states.
 
 To see the newer faces at other times of day, list minutes in `FACES_AT`, for example `FACES_AT="330,442,1240" ./preview 885`: it draws faces 5–9 at each one (`out_at0330_4.raw` and so on).

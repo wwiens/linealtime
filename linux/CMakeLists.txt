@@ -15,7 +15,7 @@ set(MAIN ${CMAKE_CURRENT_SOURCE_DIR}/../main)
 file(GLOB_RECURSE LVGL_SRCS ${lvgl_SOURCE_DIR}/src/*.c)
 file(GLOB UI_SRCS ${MAIN}/*.c ${MAIN}/fonts/*.c)
 # ESP32-only files
-list(REMOVE_ITEM UI_SRCS ${MAIN}/main.c ${MAIN}/storage_nvs.c ${MAIN}/lv_mem_psram.c ${MAIN}/net_time.c ${MAIN}/slide_esp.c ${MAIN}/cal_esp.c ${MAIN}/cp_update.c)
+list(REMOVE_ITEM UI_SRCS ${MAIN}/main.c ${MAIN}/storage_nvs.c ${MAIN}/lv_mem_psram.c ${MAIN}/net_time.c ${MAIN}/slide_esp.c ${MAIN}/cal_esp.c ${MAIN}/cp_update.c ${MAIN}/update_esp.c)
 
 add_executable(clockline main_linux.c storage_file.c ${UI_SRCS} ${LVGL_SRCS})
 target_include_directories(clockline PRIVATE ${CMAKE_CURRENT_SOURCE_DIR} ${lvgl_SOURCE_DIR} ${MAIN})

@@ -8,8 +8,8 @@
 // from the network. See cpfw/README.md for how the image is built.
 #include "cp_update.h"
 
-#ifdef CP_UPDATE_IMAGE
 #include <inttypes.h>
+#include <stdio.h>
 #include "esp_log.h"
 #include "esp_system.h"
 #include "freertos/FreeRTOS.h"
@@ -20,20 +20,42 @@
 #include "esp_hosted_host_fw_ver.h"
 
 static const char *tag = "cp_update";
+static char version[16];
 
+const char *cp_update_version(void)
+{
+    return version;
+}
+
+#ifdef CP_UPDATE_IMAGE
 extern const uint8_t cp_image_start[] asm("_binary_coprocessor_bin_start");
 extern const uint8_t cp_image_end[] asm("_binary_coprocessor_bin_end");
+static void install(eh_host_coprocessor_fwver_t v, esp_err_t err);
+#endif
 
 void cp_update_check(void)
 {
     eh_host_coprocessor_fwver_t v = { 0 };
     esp_err_t err = eh_host_sys_get_cp_fw_version(&v);
+    if (err == ESP_OK)
+        snprintf(version, sizeof version, "%" PRIu32 ".%" PRIu32 ".%" PRIu32, v.major1, v.minor1, v.patch1);
     unsigned host_major = ESP_HOSTED_VERSION_MAJOR_1, host_minor = ESP_HOSTED_VERSION_MINOR_1;
     if (err == ESP_OK && v.major1 == host_major && v.minor1 == host_minor) {
-        ESP_LOGI(tag, "Wi-Fi chip firmware %" PRIu32 ".%" PRIu32 ".%" PRIu32 " matches", v.major1, v.minor1,
-                 v.patch1);
+        ESP_LOGI(tag, "Wi-Fi chip firmware %s matches", version);
         return;
     }
+#ifdef CP_UPDATE_IMAGE
+    install(v, err);
+#else
+    ESP_LOGW(tag, "Wi-Fi chip firmware is %s, not %u.%u: see cpfw/README.md", version[0] ? version : "unknown",
+             host_major, host_minor);
+#endif
+}
+
+#ifdef CP_UPDATE_IMAGE
+static void install(eh_host_coprocessor_fwver_t v, esp_err_t err)
+{
+    unsigned host_major = ESP_HOSTED_VERSION_MAJOR_1, host_minor = ESP_HOSTED_VERSION_MINOR_1;
     int size = (int)(cp_image_end - cp_image_start);
     ESP_LOGW(tag, "Wi-Fi chip firmware is %" PRIu32 ".%" PRIu32 ".%" PRIu32 " (%s); installing %u.%u (%d KB)",
              v.major1, v.minor1, v.patch1, err == ESP_OK ? "read" : esp_err_to_name(err), host_major, host_minor,
@@ -72,6 +94,4 @@ void cp_update_check(void)
     vTaskDelay(pdMS_TO_TICKS(3000));
     esp_restart();
 }
-#else
-void cp_update_check(void) {}
 #endif

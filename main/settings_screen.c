@@ -155,7 +155,14 @@ lv_obj_t *settings_screen_create(void (*on_action)(int action))
     lv_obj_add_event_cb(done, act, LV_EVENT_CLICKED, (void *)(intptr_t)settings_close);
     const char *hint = "Swipe down to close";
     lv_obj_t *h = ui_label(scr, &font_inter_18, muted, 0, hint);
-    lv_obj_set_pos(h, right - dw - 28 - ui_text_width(h, hint), 44);
+    int hx = right - dw - 28 - ui_text_width(h, hint);
+    lv_obj_set_pos(h, hx, 44);
+    if (update_supported) {  // the cards fill the width, so Software sits up here
+        int sw = ui_font_text_width(&font_inter_18, 0, "Software") + 56;
+        lv_obj_t *sb = ui_button(scr, hx - 32 - sw, 28, sw, 56, btn_bg, line, 14);
+        lv_obj_center(ui_label(sb, &font_inter_18, text, 0, "Software"));
+        lv_obj_add_event_cb(sb, act, LV_EVENT_CLICKED, (void *)(intptr_t)settings_software);
+    }
 
     // Time
     lv_obj_t *c = card(0, "TIME");
