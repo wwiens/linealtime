@@ -37,7 +37,7 @@ typedef struct {
 
 static void apply(void)
 {
-#ifndef CLOCKLINE_SYSTEM_TIME  // the Pi keeps the system's time zone
+#ifndef LINEALTIME_SYSTEM_TIME  // the Pi keeps the system's time zone
     setenv("TZ", tz_zones[current].posix, 1);
     tzset();
 #endif

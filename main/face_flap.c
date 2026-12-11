@@ -207,7 +207,7 @@ face_t flap_create(void)
     caption("HOURS", x, 2 * big_w + 16, cy);
     caption("MINUTES", mx, 2 * big_w + 16, cy);
     caption("SECONDS", sx, 2 * small_w + 10, cy);
-    lv_obj_t *l = ui_label(scr, &font_inter_semibold_14, caption_c, 4, "CLOCKLINE \xC2\xB7 LOCAL TIME");
+    lv_obj_t *l = ui_label(scr, &font_inter_semibold_14, caption_c, 4, "LINEAL TIME \xC2\xB7 LOCAL TIME");
     lv_obj_set_pos(l, x, 36);
 
     started = false;

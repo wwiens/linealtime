@@ -1,0 +1,22 @@
+[Unit]
+Description=Lineal Time linear clock
+# Take over the screen from the login prompt on tty1 (SSH still works).
+Conflicts=getty@tty1.service
+After=systemd-user-sessions.service getty@tty1.service
+
+[Service]
+ExecStart=/usr/local/bin/linealtime --rotate 90
+Environment=LINEALTIME_DATA=/var/lib/linealtime
+StateDirectory=linealtime
+Restart=always
+RestartSec=2
+# It needs the screen, touch and backlight (/dev, /sys) and its data folder;
+# nothing else is writable and it has no network.
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateNetwork=yes
+
+[Install]
+WantedBy=multi-user.target

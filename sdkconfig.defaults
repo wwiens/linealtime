@@ -33,3 +33,6 @@ CONFIG_BOOTLOADER_APP_ROLLBACK_ENABLE=y
 
 # QR codes for the setup pages' addresses
 CONFIG_LV_USE_QRCODE=y
+
+# Check certificate dates for calendar downloads (they wait for network time)
+CONFIG_MBEDTLS_HAVE_TIME_DATE=y

@@ -17,15 +17,11 @@ static day_event_t all[max_events];  // saved reminders
 static int count;
 int events_version;
 
-// The linked calendars' coming week: each event is on one weekday.
-enum { week_max = 160, all_day_max = 24 };
+// The linked calendars' coming week: each event is on one weekday. All-day
+// events aren't shown, so they aren't kept.
+enum { week_max = 160 };
 static day_event_t week[week_max];
 static int week_n;
-static struct {
-    uint8_t days;
-    char title[sizeof(((day_event_t *)0)->title)];
-} all_day[all_day_max];
-static int all_day_n;
 static bool linked;
 
 // Saved reminders: a version byte, a count, then the records. (The size is
@@ -71,28 +67,33 @@ int events_on(int weekday, const day_event_t **out, int max)
         if (all[i].days & bit) found[n++] = &all[i];
     for (int i = 0; i < week_n; ++i)
         if (week[i].days & bit) found[n++] = &week[i];
-    // Sort by start (insertion sort; lists are short), then keep the first ones.
+    // Sort by start (insertion sort; lists are short).
     for (int i = 1; i < n; ++i)
         for (int j = i; j > 0 && found[j - 1]->start > found[j]->start; --j) {
             const day_event_t *t = found[j];
             found[j] = found[j - 1];
             found[j - 1] = t;
         }
-    if (n > max) n = max;
+    // Too many: today, let go of the ones that ended first; after that (or on
+    // another day), of the latest.
+    int now = clock_is_set() && weekday == clock_weekday() ? clock_minute() : -1;
+    while (n > max) {
+        int drop = n - 1;
+        for (int i = 0; i < n; ++i)
+            if (found[i]->end <= now && (drop == n - 1 || found[i]->end < found[drop]->end)) drop = i;
+        memmove(&found[drop], &found[drop + 1], (n - drop - 1) * sizeof found[0]);
+        --n;
+    }
     memcpy(out, found, n * sizeof *out);
     return n;
 }
 
 void events_set_week(const cal_occ_t *occ, int n, int today_weekday, bool any_linked)
 {
-    week_n = all_day_n = 0;
+    week_n = 0;
     for (int i = 0; i < n; ++i) {
         uint8_t days = (uint8_t)(1 << ((today_weekday + occ[i].day) % 7));
-        if (occ[i].all_day) {
-            if (all_day_n == all_day_max) continue;
-            all_day[all_day_n].days = days;
-            memcpy(all_day[all_day_n++].title, occ[i].title, sizeof occ[i].title);
-        } else if (week_n < week_max) {
+        if (!occ[i].all_day && week_n < week_max) {
             day_event_t *e = &week[week_n++];
             memset(e, 0, sizeof *e);
             e->start = occ[i].start;
@@ -104,14 +105,6 @@ void events_set_week(const cal_occ_t *occ, int n, int today_weekday, bool any_li
     }
     linked = any_linked;
     ++events_version;
-}
-
-int events_all_day(int weekday, const char **titles, int max)
-{
-    int n = 0;
-    for (int i = 0; i < all_day_n && n < max; ++i)
-        if (all_day[i].days & (1 << weekday)) titles[n++] = all_day[i].title;
-    return n;
 }
 
 bool events_add(const day_event_t *e)
@@ -135,17 +128,12 @@ void events_remove(const day_event_t *e)
     save();
 }
 
-int events_user_count(void)
-{
-    int n = 0;
-    for (int i = 0; i < count; ++i) n += all[i].user;
-    return n;
-}
-
 void events_tick(int weekday, int minute)
 {
     for (int i = 0; i < count; ++i) {
-        if (all[i].once && all[i].days == (1 << weekday) && minute >= all[i].end) {
+        // The minute never reaches 1440, so one that ends at midnight goes at 23:59.
+        int end = all[i].end < 1440 ? all[i].end : 1439;
+        if (all[i].once && all[i].days == (1 << weekday) && minute >= end) {
             events_remove(&all[i]);
             --i;
         }

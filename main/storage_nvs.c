@@ -21,6 +21,7 @@ static bool open_nvs(nvs_handle_t *h, nvs_open_mode_t mode)
         }
         ready = true;
     }
+    // The namespace keeps the project's old name so saved settings survive updates.
     return nvs_open("clockline", mode, h) == ESP_OK;
 }
 

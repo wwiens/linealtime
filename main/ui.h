@@ -9,7 +9,7 @@ enum { ui_width = 1920, ui_height = 480 };
 
 // ---- Clock (clock.c) --------------------------------------------------------
 // ESP32: time and weekday are set by hand and advanced from a monotonic uptime
-// counter. Linux (CLOCKLINE_SYSTEM_TIME): read from the system clock.
+// counter. Linux (LINEALTIME_SYSTEM_TIME): read from the system clock.
 extern const bool clock_manual;
 void clock_init(int64_t (*uptime_seconds)(void));
 void clock_set(int minute_of_day, int weekday);   // seconds restart at :00
@@ -18,6 +18,7 @@ bool clock_is_set(void);
 int clock_minute(void);              // 0..1439
 int clock_second(void);              // 0..59
 int clock_weekday(void);             // 0 = Monday .. 6 = Sunday
+void clock_now(int *minute, int *weekday);  // both from one reading, so they agree at midnight
 extern const char *const weekday_short[7];
 extern const char *const weekday_long[7];
 
@@ -141,7 +142,7 @@ typedef struct {
     char title[28];
 } day_event_t;
 
-enum { max_events = 40, max_day_events = 16 };
+enum { max_events = 40, max_day_events = 48 };  // reminders kept; events one day shows
 
 void events_init(void);
 // Events on a weekday, sorted by start time. Returns the count.
@@ -150,9 +151,7 @@ bool events_add(const day_event_t *e);
 // The linked calendars' week (day 0 is today); with none linked, the samples show.
 struct cal_occ_s;
 void events_set_week(const struct cal_occ_s *occ, int n, int today_weekday, bool any_linked);
-int events_all_day(int weekday, const char **titles, int max);  // all-day calendar events
 void events_remove(const day_event_t *e);
-int events_user_count(void);         // saved reminders
 // Drops "once" reminders that have ended.
 void events_tick(int weekday, int minute);
 // Bumps whenever events change, so faces know to rebuild.
@@ -235,6 +234,12 @@ lv_obj_t *ui_layer(lv_obj_t *parent);  // transparent full-size holder
 lv_obj_t *ui_label(lv_obj_t *parent, const lv_font_t *font, uint32_t color, int letter_space,
                    const char *text);
 int ui_text_width(lv_obj_t *label, const char *text);
+// Lays event labels out along one row without overlaps: each starts at its
+// anchor x (or after the one before), is cut short with "..." where the next
+// begins, stays inside right_edge, and is hidden when there's no room at all.
+// items[i] is what moves (NULL to skip); texts[i] its label, lead px into it.
+void ui_spread_labels(lv_obj_t *const *items, lv_obj_t *const *texts, const int *anchor, int n, int lead,
+                      int right_edge, int gap);
 int ui_font_text_width(const lv_font_t *font, int letter_space, const char *text);
 // Top of a label whose CSS box (line-height: 1) starts at css_top with font size px.
 int ui_top_lh1(const lv_font_t *font, int css_top, int px);

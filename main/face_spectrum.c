@@ -76,6 +76,7 @@ static void update(int minute, int second, bool changed)
         int day = clock_weekday();
         int n = events_on(day, ev, max_day_events);
         if (built_version != events_version || built_day != day) {
+            int anchor[max_day_events];
             lv_obj_clean(ev_layer);
             for (int i = 0; i < n; ++i) {
                 int x = x_for(ev[i]->start), w = x_for(ev[i]->end) - x;
@@ -84,7 +85,9 @@ static void update(int minute, int second, bool changed)
                 ev_bar[i] = ui_box(ev_layer, x, event_top, w > 6 ? w : 6, 6, ev[i]->color, 3);
                 ev_label[i] = ui_label(ev_layer, &font_bc_20, soft, 0, ev[i]->title);
                 lv_obj_set_pos(ev_label[i], x, event_top + 14);
+                anchor[i] = x;
             }
+            ui_spread_labels(ev_label, ev_label, anchor, n, 0, right, 16);
             built_version = events_version;
             built_day = day;
         }

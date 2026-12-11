@@ -110,6 +110,7 @@ static void pick_format(lv_event_t *e)
     if (h24 == clock_24h) return;
     clock_24h = h24;
     settings_save();
+    shown_minute = -1;  // show the change now, not at the next minute
     settings_screen_update();
 }
 
@@ -118,6 +119,7 @@ static void toggle_alarm(lv_event_t *e)
     (void)e;
     alarm_on = !alarm_on;
     settings_save();
+    shown_minute = -1;  // show the change now, not at the next minute
     settings_screen_update();
 }
 
@@ -133,6 +135,7 @@ static void pick_night(lv_event_t *e)
 {
     night_level = (int)(intptr_t)lv_event_get_user_data(e);
     settings_save();
+    shown_minute = -1;  // show the change now, not at the next minute
     settings_screen_update();
 }
 
@@ -292,7 +295,9 @@ void settings_screen_update(void)
     show_big_time(alarm_value, alarm_ampm, alarm_minute);
     ui_set_opa(alarm_value, alarm_on ? LV_OPA_COVER : 102);
     ui_set_opa(alarm_ampm, alarm_on ? LV_OPA_COVER : 102);
-    lv_label_set_text(alarm_sub, alarm_on ? "Screen brightens at this time" : "Night mode is off");
+    lv_label_set_text(alarm_sub, !alarm_on                ? "Night mode is off"
+                                 : is_night(alarm_minute) ? "Screen brightens at this time"
+                                                          : "A banner shows at this time");
     lv_obj_set_style_bg_color(alarm_sw_bg, lv_color_hex(alarm_on ? amber : off), 0);
     lv_obj_set_x(alarm_sw_knob, alarm_on ? 23 : 3);
     lv_label_set_text(alarm_sw_lbl, alarm_on ? "On" : "Off");

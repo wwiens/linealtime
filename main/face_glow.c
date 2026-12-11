@@ -12,7 +12,11 @@ enum {
 enum { bg = 0x07080B, tile_bg = 0x101219, tile_line = 0x1B1E27, stripe_a = 0x161922,
        stripe_b = 0x12141B, num_c = 0x6E7484, sub = 0x8A90A0, soft = 0xA9AEBB, text = 0xEEF0F4 };
 
-static lv_obj_t *tiles[24], *nums[24], *inners[24], *fills[24], *now_line;
+static lv_obj_t *tiles[24], *nums[24], *inners[24], *now_line;
+// One glow per event per hour it touches.
+enum { max_fills = 120 };
+static lv_obj_t *fills[max_fills];
+static int fill_n;
 static lv_obj_t *date_l, *alarm_l, *ev_layer, *time_l, *next_l, *remaining;
 static int built_version = -1, built_day = -1, last_hour = -1;
 
@@ -45,27 +49,33 @@ static void draw_stripes(lv_event_t *e)
 static void rebuild_events(const day_event_t **ev, int n, int minute)
 {
     lv_obj_clean(ev_layer);
+    for (int k = 0; k < fill_n; ++k) lv_obj_delete(fills[k]);
+    fill_n = 0;
     for (int h = 0; h < 24; ++h) {
-        lv_obj_add_flag(fills[h], LV_OBJ_FLAG_HIDDEN);
         int iw = tile_w(h) - 2 * inner_side;
-        for (int i = 0; i < n; ++i) {
+        for (int i = 0; i < n && fill_n < max_fills; ++i) {
             int a = ev[i]->start > h * 60 ? ev[i]->start : h * 60;
             int b = ev[i]->end < (h + 1) * 60 ? ev[i]->end : (h + 1) * 60;
             if (b <= a) continue;
-            lv_obj_set_pos(fills[h], (a - h * 60) * iw / 60, 0);
-            lv_obj_set_width(fills[h], (b - a) * iw / 60);
-            lv_obj_set_style_bg_color(fills[h], lv_color_hex(ev[i]->color), 0);
-            lv_obj_set_style_shadow_color(fills[h], lv_color_hex(ev[i]->color), 0);
-            lv_obj_remove_flag(fills[h], LV_OBJ_FLAG_HIDDEN);
-            break;
+            int x = (a - h * 60) * iw / 60, w = (b - a) * iw / 60;
+            lv_obj_t *f = ui_box(inners[h], x, 0, w > 3 ? w : 3, tile_h - inner_top - inner_bottom,
+                                 ev[i]->color, 6);
+            lv_obj_set_style_shadow_width(f, 26, 0);
+            lv_obj_set_style_shadow_opa(f, LV_OPA_COVER, 0);
+            lv_obj_set_style_shadow_color(f, lv_color_hex(ev[i]->color), 0);
+            fills[fill_n++] = f;
         }
     }
+    lv_obj_move_foreground(now_line);  // the line for now stays over the glows
+    lv_obj_t *labels[max_day_events];
+    int anchor[max_day_events];
     for (int i = 0; i < n; ++i) {
-        lv_obj_t *l = ui_label(ev_layer, &font_inter_medium_18, ev[i]->color, 0, ev[i]->title);
-        lv_obj_set_pos(l, left + ev[i]->start * span_w / 1440,
-                       labels_bottom - font_inter_medium_18.line_height);
+        lv_obj_t *l = labels[i] = ui_label(ev_layer, &font_inter_medium_18, ev[i]->color, 0, ev[i]->title);
+        anchor[i] = left + ev[i]->start * span_w / 1440;
+        lv_obj_set_pos(l, anchor[i], labels_bottom - font_inter_medium_18.line_height);
         lv_obj_set_user_data(l, (void *)(intptr_t)ev[i]->end);
     }
+    ui_spread_labels(labels, labels, anchor, n, 0, right, 16);
     (void)minute;
 }
 
@@ -166,11 +176,6 @@ face_t glow_create(void)
         lv_obj_add_event_cb(in, draw_stripes, LV_EVENT_DRAW_MAIN_END, NULL);
         lv_obj_add_flag(in, LV_OBJ_FLAG_OVERFLOW_VISIBLE);
         inners[h] = in;
-        lv_obj_t *f = ui_box(in, 0, 0, 0, tile_h - inner_top - inner_bottom, 0xFFFFFF, 6);
-        lv_obj_set_style_shadow_width(f, 26, 0);
-        lv_obj_set_style_shadow_opa(f, LV_OPA_COVER, 0);
-        lv_obj_add_flag(f, LV_OBJ_FLAG_HIDDEN);
-        fills[h] = f;
     }
     now_line = ui_box(inners[0], 0, -4, 3, tile_h - inner_top - inner_bottom + 8, 0xFFFFFF, 2);
     lv_obj_set_style_shadow_width(now_line, 14, 0);

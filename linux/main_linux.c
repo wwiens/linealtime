@@ -1,7 +1,7 @@
-// Clockline on Linux (Raspberry Pi OS Lite): LVGL draws straight to the
+// Lineal Time on Linux (Raspberry Pi OS Lite): LVGL draws straight to the
 // framebuffer and reads the touchscreen through evdev, with no desktop.
 //
-//   clockline [--fb /dev/fb0] [--touch /dev/input/eventN] [--rotate 90|270|0]
+//   linealtime [--fb /dev/fb0] [--touch /dev/input/eventN] [--rotate 90|270|0]
 //             [--touch-swap] [--touch-flip-x] [--touch-flip-y]
 #include "ui.h"
 #include <dirent.h>
@@ -32,7 +32,7 @@ static uint32_t tick_ms(void)
 {
     struct timespec ts;
     clock_gettime(CLOCK_MONOTONIC, &ts);
-    return (uint32_t)(ts.tv_sec * 1000 + ts.tv_nsec / 1000000);
+    return (uint32_t)((uint64_t)ts.tv_sec * 1000 + (uint64_t)ts.tv_nsec / 1000000);
 }
 
 static int64_t uptime_seconds(void)
@@ -47,7 +47,7 @@ static void find_backlight(void)
 {
     glob_t g;
     if (glob("/sys/class/backlight/*", 0, NULL, &g) != 0 || g.gl_pathc == 0) {
-        fprintf(stderr, "clockline: no backlight in /sys/class/backlight; brightness is fixed\n");
+        fprintf(stderr, "linealtime: no backlight in /sys/class/backlight; brightness is fixed\n");
         return;
     }
     char max_path[300];
@@ -108,7 +108,7 @@ static bool find_touch(char *out, size_t size)
         close(fd);
         if (ok) {
             snprintf(out, size, "%s", path);
-            fprintf(stderr, "clockline: touchscreen %s (%s)\n", path, name);
+            fprintf(stderr, "linealtime: touchscreen %s (%s)\n", path, name);
             return true;
         }
     }
@@ -131,7 +131,7 @@ static bool abs_range(const char *path, int code, int *min, int *max)
 
 static void usage(void)
 {
-    fprintf(stderr, "usage: clockline [--fb /dev/fb0] [--touch /dev/input/eventN] [--rotate 90|270|0]\n"
+    fprintf(stderr, "usage: linealtime [--fb /dev/fb0] [--touch /dev/input/eventN] [--rotate 90|270|0]\n"
                     "                 [--touch-swap] [--touch-flip-x] [--touch-flip-y]\n");
 }
 
@@ -161,27 +161,27 @@ int main(int argc, char **argv)
     lv_tick_set_cb(tick_ms);
 
     if (access(fb, R_OK | W_OK) != 0) {
-        fprintf(stderr, "clockline: can't open %s (is the DSI panel set up in config.txt, "
-                        "and is clockline running as root?)\n", fb);
+        fprintf(stderr, "linealtime: can't open %s (is the DSI panel set up in config.txt, "
+                        "and is linealtime running as root?)\n", fb);
         return 1;
     }
     lv_display_t *disp = lv_linux_fbdev_create();
     if (!disp) {
-        fprintf(stderr, "clockline: can't create the display\n");
+        fprintf(stderr, "linealtime: can't create the display\n");
         return 1;
     }
     lv_linux_fbdev_set_file(disp, fb);
     lv_display_set_rotation(disp, rotate == 270 ? LV_DISPLAY_ROTATION_270
                                  : rotate == 0  ? LV_DISPLAY_ROTATION_0
                                                 : LV_DISPLAY_ROTATION_90);
-    fprintf(stderr, "clockline: %s is %dx%d after rotation\n", fb,
+    fprintf(stderr, "linealtime: %s is %dx%d after rotation\n", fb,
             (int)lv_display_get_horizontal_resolution(disp), (int)lv_display_get_vertical_resolution(disp));
 
     if (touch[0] || find_touch(touch, sizeof touch)) {
         lv_indev_t *in = lv_evdev_create(LV_INDEV_TYPE_POINTER, touch);
         if (in) {
             lv_evdev_set_swap_axes(in, swap);
-            if (flip_x || flip_y) {
+            if (swap || flip_x || flip_y) {  // LVGL reads the ranges unswapped
                 int x0 = 0, x1 = 0, y0 = 0, y1 = 0;
                 abs_range(touch, swap ? ABS_Y : ABS_X, &x0, &x1);
                 abs_range(touch, swap ? ABS_X : ABS_Y, &y0, &y1);
@@ -189,10 +189,10 @@ int main(int argc, char **argv)
                                          flip_x ? x0 : x1, flip_y ? y0 : y1);
             }
         } else {
-            fprintf(stderr, "clockline: can't open %s\n", touch);
+            fprintf(stderr, "linealtime: can't open %s\n", touch);
         }
     } else {
-        fprintf(stderr, "clockline: no touchscreen found; running display-only\n");
+        fprintf(stderr, "linealtime: no touchscreen found; running display-only\n");
     }
 
     find_backlight();

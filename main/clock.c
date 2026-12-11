@@ -21,7 +21,7 @@ bool clock_date(int *year, int *month, int *day, int *yday)
     return true;
 }
 
-#ifdef CLOCKLINE_SYSTEM_TIME
+#ifdef LINEALTIME_SYSTEM_TIME
 // Raspberry Pi / Linux: the system clock (kept right by network time) is the
 // source of truth, so there is nothing to set by hand.
 const bool clock_manual = false;
@@ -70,6 +70,13 @@ int clock_second(void)
 int clock_weekday(void)
 {
     return (now_tm().tm_wday + 6) % 7;  // tm_wday: 0 = Sunday
+}
+
+void clock_now(int *minute, int *weekday)
+{
+    struct tm tm = now_tm();
+    *minute = tm.tm_hour * 60 + tm.tm_min;
+    *weekday = (tm.tm_wday + 6) % 7;
 }
 
 #else
@@ -124,6 +131,13 @@ int clock_second(void)
 int clock_weekday(void)
 {
     return (int)((start_weekday + seconds_since_set_midnight() / 86400) % 7);
+}
+
+void clock_now(int *minute, int *weekday)
+{
+    int64_t s = seconds_since_set_midnight();
+    *minute = (int)(s % 86400 / 60);
+    *weekday = (int)((start_weekday + s / 86400) % 7);
 }
 #endif
 

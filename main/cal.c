@@ -61,6 +61,7 @@ typedef struct {
 
 enum { freq_none, freq_daily, freq_weekly, freq_monthly, freq_yearly };
 enum { max_byday = 14, max_bymd = 8, max_setpos = 4, max_ex = 8 };
+enum { max_span = 400 * 86400 };  // longest event, in seconds
 typedef struct {
     uint8_t freq, wkst, nbyday, nbymd, nsetpos;
     uint16_t bymonth;  // bit m-1
@@ -174,16 +175,17 @@ static int32_t parse_duration(const char *v)
     if (*v == '-') sign = -1, ++v;
     else if (*v == '+') ++v;
     if (*v++ != 'P') return -1;
-    int32_t total = 0, n = 0;
+    int64_t total = 0, n = 0;
     for (; *v; ++v) {
-        if (*v >= '0' && *v <= '9') n = n * 10 + *v - '0';
+        if (*v >= '0' && *v <= '9') n = n < 100000000 ? n * 10 + *v - '0' : n;
         else if (*v == 'W') total += n * 7 * 86400, n = 0;
         else if (*v == 'D') total += n * 86400, n = 0;
         else if (*v == 'H') total += n * 3600, n = 0;
         else if (*v == 'M') total += n * 60, n = 0;
         else if (*v == 'S') total += n, n = 0;
+        if (total > max_span) total = max_span;
     }
-    return sign * total;
+    return (int32_t)(sign * total);
 }
 
 static int weekday_code(const char *s)
@@ -311,7 +313,9 @@ static const char *param(const char *params, const char *key, char *buf, int siz
 
 static const char *inside(cal_feed_t *f)
 {
-    return f->depth ? f->comp[f->depth - 1] : "";
+    // Components nested deeper than we track are none we read.
+    int n = (int)(sizeof f->comp / sizeof f->comp[0]);
+    return f->depth > 0 && f->depth <= n ? f->comp[f->depth - 1] : "";
 }
 
 static void end_event(cal_feed_t *f)
@@ -381,7 +385,10 @@ static void property(cal_feed_t *f, char *line)
         return;
     }
     if (!strcmp(name, "END")) {
-        if (!strcmp(value, "VEVENT")) end_event(f);
+        if (!strcmp(value, "VEVENT")) {
+            if (!strcmp(inside(f), "VEVENT")) end_event(f);
+            f->cur.start.kind = ct_none;  // a repeated END adds nothing
+        }
         else if (!strcmp(value, "STANDARD") || !strcmp(value, "DAYLIGHT")) {
             bool std = value[0] == 'S';
             change_t *slot = std ? &f->zcur.to_std : &f->zcur.to_dst;
@@ -580,6 +587,7 @@ typedef struct {
     int32_t today;
     cal_occ_t *out;
     int n, max;
+    long budget;  // recurrence periods left to walk, so no feed can stall the clock
 } week_t;
 
 static void add(week_t *w, int32_t day, int start, int end, bool all_day, const char *title)
@@ -623,8 +631,9 @@ static int32_t duration_of(const cal_feed_t *f, const vev_t *e)
 {
     if (e->dur >= 0) return e->dur;
     if (e->end.kind == ct_none) return e->start.kind == ct_date ? 86400 : 0;
-    if (e->start.kind == ct_date) return (e->end.day - e->start.day) * 86400;
-    return (int32_t)(to_utc(f, e->end) - to_utc(f, e->start));
+    int64_t d = e->start.kind == ct_date ? (int64_t)(e->end.day - e->start.day) * 86400
+                                         : to_utc(f, e->end) - to_utc(f, e->start);
+    return (int32_t)(d < 0 ? 0 : d > max_span ? max_span : d);
 }
 
 static bool same_time(const cal_feed_t *f, ct_t a, ct_t b)
@@ -713,26 +722,32 @@ static void expand(week_t *w, const vev_t *e)
         if (gap > 0) k = gap;
     }
     long seen = 0;
-    for (int guard = 0; guard < 20000; ++guard, ++k) {
+    int32_t until_day = until == INT64_MAX ? INT32_MAX : local_day_of(until, NULL) + 1;
+    for (int guard = 0; guard < 20000 && w->budget > 0; ++guard, ++k, --w->budget) {
         int32_t days[64];
         int n = 0;
         switch (r->freq) {
         case freq_daily:
+            if ((int64_t)k * r->interval > to - d0 + 1) return;
             days[n++] = d0 + (int32_t)(k * r->interval);
             break;
         case freq_weekly: {
+            if ((int64_t)k * 7 * r->interval > to - week0 + 7) return;
             int32_t ws = week0 + (int32_t)(k * 7 * r->interval);
             if (!r->nbyday) days[n++] = ws + (weekday_of(d0) - r->wkst + 7) % 7;
             for (int i = 0; i < r->nbyday; ++i) n = add_unique(days, n, 64, ws + (r->byday[i].wd - r->wkst + 7) % 7);
             break;
         }
         case freq_monthly: {
-            long mi = (long)y0 * 12 + (m0 - 1) + k * r->interval;
+            int64_t mi = (int64_t)y0 * 12 + (m0 - 1) + (int64_t)k * r->interval;
+            if (mi / 12 > 9999) return;
             n = month_days(r, (int)(mi / 12), (int)(mi % 12) + 1, dd0, days, n, 64);
             break;
         }
         case freq_yearly: {
-            int y = y0 + (int)(k * r->interval);
+            int64_t yl = y0 + (int64_t)k * r->interval;
+            if (yl > 9999) return;
+            int y = (int)yl;
             for (int m = 1; m <= 12; ++m)
                 if (r->bymonth ? r->bymonth & (1 << (m - 1)) : m == m0) n = month_days(r, y, m, dd0, days, n, 64);
             break;
@@ -767,16 +782,17 @@ static void expand(week_t *w, const vev_t *e)
             if (r->count && ++seen > r->count) return;
             ct_t at = e->start;
             at.day = day;
+            if (day > to || day > until_day) return;
+            if (day < from) continue;  // the exact UNTIL check costs a time zone lookup
             if (until != INT64_MAX && to_utc(w->f, at) > until) return;
-            if (day > to) return;
-            if (day >= from) instance(w, e, at, dur);
+            instance(w, e, at, dur);
         }
     }
 }
 
 int cal_feed_week(const cal_feed_t *f, int32_t today, uint32_t color, cal_occ_t *out, int max)
 {
-    week_t w = { f, color, today, out, 0, max };
+    week_t w = { f, color, today, out, 0, max, 100000 };
     for (int i = 0; i < f->n_ev; ++i) {
         const vev_t *e = &f->ev[i];
         if (e->rid.kind != ct_none) {  // a moved instance stands on its own

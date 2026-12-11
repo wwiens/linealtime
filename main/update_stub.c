@@ -70,5 +70,5 @@ void update_get_status(update_status_t *out)
                  : !strcmp(d, "failed")    ? update_failed
                                            : update_waiting;
     out->percent = 42;
-    out->why = "That file isn't Clockline firmware for this board.";
+    out->why = "That file isn't Lineal Time firmware for this board.";
 }

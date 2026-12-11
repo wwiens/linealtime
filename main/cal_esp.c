@@ -18,6 +18,7 @@
 #include "esp_heap_caps.h"
 #include "esp_http_client.h"
 #include "esp_http_server.h"
+#include "http_guard.h"
 #include "esp_crt_bundle.h"
 #include "esp_netif.h"
 #include "esp_timer.h"
@@ -294,7 +295,7 @@ static void send_escaped(httpd_req_t *r, const char *s)
 static const char page_head[] =
     "<!DOCTYPE html><html><head><meta charset=utf-8>"
     "<meta name=viewport content='width=device-width,initial-scale=1'>"
-    "<title>Clockline calendars</title><style>"
+    "<title>Lineal Time calendars</title><style>"
     "body{font:16px/1.5 system-ui,sans-serif;background:#0b0b0d;color:#f2f3f5;margin:0;padding:24px}"
     "main{max-width:640px;margin:auto}h1{font-weight:500;font-size:26px;margin:0 0 4px}"
     "p,li{color:#b5b9c2}.card{background:#141519;border:1px solid #2a2c33;border-radius:14px;padding:18px;margin:16px 0}"
@@ -309,8 +310,19 @@ static const char page_head[] =
     ".colors input:checked+span{border-color:#f2f3f5}.note{color:#ffb15c}"
     "</style>";
 
+// Turns away other sites and other host names (see http_guard.h).
+static bool refused(httpd_req_t *r)
+{
+    if (http_from_this_clock(r)) return false;
+    httpd_resp_set_status(r, "403 Forbidden");
+    httpd_resp_set_type(r, "text/plain; charset=utf-8");
+    httpd_resp_sendstr(r, "Open this page from the address the clock shows.");
+    return true;
+}
+
 static esp_err_t page(httpd_req_t *r)
 {
+    if (refused(r)) return ESP_OK;
     char buf[256];
     cal_info_t in[cal_max];
     int n = 0;
@@ -325,7 +337,7 @@ static esp_err_t page(httpd_req_t *r)
     httpd_resp_set_hdr(r, "Cache-Control", "no-store");
     put(r, page_head);
     if (busy) put(r, "<meta http-equiv=refresh content=4>");
-    put(r, "</head><body><main><h1>Clockline calendars</h1>"
+    put(r, "</head><body><main><h1>Lineal Time calendars</h1>"
             "<p>The clock shows the coming week from up to three calendars. "
             "It downloads them every 15 minutes.</p>");
     char q[16] = "";
@@ -444,6 +456,7 @@ static char *read_body(httpd_req_t *r)
 
 static esp_err_t add(httpd_req_t *r)
 {
+    if (refused(r)) return ESP_OK;
     char *body = read_body(r), *url = malloc(cal_url_max + 8), c[4] = "0";
     bool ok = body && url && field(body, "url", url, cal_url_max + 8);
     if (body) field(body, "color", c, sizeof c);
@@ -494,6 +507,7 @@ static esp_err_t add(httpd_req_t *r)
 
 static esp_err_t remove_one(httpd_req_t *r)
 {
+    if (refused(r)) return ESP_OK;
     char *body = read_body(r), v[4] = "";
     int i = body && field(body, "i", v, sizeof v) ? atoi(v) : -1;
     free(body);

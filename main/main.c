@@ -39,13 +39,13 @@ static void panel_power_on(void)
     };
     i2c_master_dev_handle_t dev;
     if (i2c_master_bus_add_device(bsp_i2c_get_handle(), &dev_cfg, &dev) != ESP_OK) {
-        ESP_LOGW("clockline", "Panel controller not added");
+        ESP_LOGW("linealtime", "Panel controller not added");
         return;
     }
     const uint8_t cmds[2][2] = { { 0x95, 0x11 }, { 0x95, 0x17 } };
     for (int i = 0; i < 2; i++) {
         esp_err_t err = i2c_master_transmit(dev, cmds[i], 2, 50);
-        ESP_LOGI("clockline", "Panel power step %d: %s", i + 1, esp_err_to_name(err));
+        ESP_LOGI("linealtime", "Panel power step %d: %s", i + 1, esp_err_to_name(err));
         vTaskDelay(pdMS_TO_TICKS(50));
     }
     i2c_master_bus_rm_device(dev);
@@ -63,7 +63,7 @@ void app_main(void)
         .tear_avoid_mode = ESP_LV_ADAPTER_TEAR_AVOID_MODE_TRIPLE_PARTIAL,
     };
     if (!bsp_display_start_with_config(&config)) {
-        ESP_LOGE("clockline", "Display initialization failed");
+        ESP_LOGE("linealtime", "Display initialization failed");
         return;
     }
     ESP_ERROR_CHECK(esp_lv_adapter_lock(-1));

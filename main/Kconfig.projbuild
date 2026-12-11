@@ -1,6 +1,6 @@
-menu "Clockline"
+menu "Lineal Time"
 
-    config CLOCKLINE_NTP_SERVER
+    config LINEALTIME_NTP_SERVER
         string "Network time server"
         default "pool.ntp.org"
         help

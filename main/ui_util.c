@@ -147,3 +147,44 @@ void ui_qr_set(lv_obj_t *tile, const char *text)
     lv_obj_update_flag(tile, LV_OBJ_FLAG_HIDDEN, !text);
     if (text) lv_qrcode_update(lv_obj_get_child(tile, 0), text, strlen(text));
 }
+
+void ui_spread_labels(lv_obj_t *const *items, lv_obj_t *const *texts, const int *anchor, int n, int lead,
+                      int right_edge, int gap)
+{
+    int prev_end = -100000;  // where the last label shown ends
+    for (int i = 0; i < n; ++i) {
+        if (!items[i]) continue;
+        lv_obj_t *t = texts[i];
+        lv_label_set_long_mode(t, LV_LABEL_LONG_MODE_WRAP);
+        lv_obj_set_size(t, LV_SIZE_CONTENT, LV_SIZE_CONTENT);
+        int w = lead + ui_text_width(t, lv_label_get_text(t));
+        int x = anchor[i] > prev_end + gap ? anchor[i] : prev_end + gap;
+        // The room runs to the next label's own place, or to the screen's edge.
+        int limit = right_edge;
+        for (int j = i + 1; j < n; ++j)
+            if (items[j]) {
+                if (anchor[j] - gap < limit) limit = anchor[j] - gap;
+                break;
+            }
+        if (limit <= x) limit = right_edge;  // the next one starts under this one: it moves along
+        bool last = limit == right_edge;
+        if (last && x + w > right_edge) {  // a late label slides left to stay on screen
+            x = right_edge - w;
+            if (x < prev_end + gap) x = prev_end + gap;
+        }
+        int room = limit - x;
+        if (room < lead + 40) {  // no room to say anything: leave it out
+            lv_obj_add_flag(items[i], LV_OBJ_FLAG_HIDDEN);
+            continue;
+        }
+        lv_obj_remove_flag(items[i], LV_OBJ_FLAG_HIDDEN);
+        if (w > room) {
+            // One line high, so the label ends in "..." rather than wrapping.
+            lv_label_set_long_mode(t, LV_LABEL_LONG_MODE_DOTS);
+            lv_obj_set_size(t, room - lead, lv_font_get_line_height(lv_obj_get_style_text_font(t, 0)));
+            w = room;
+        }
+        lv_obj_set_x(items[i], x);
+        prev_end = x + w;
+    }
+}

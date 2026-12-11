@@ -6,7 +6,7 @@
 #include <stdio.h>
 #include <string.h>
 
-#ifdef CLOCKLINE_SYSTEM_TIME
+#ifdef LINEALTIME_SYSTEM_TIME
 const bool net_supported = false;
 #else
 const bool net_supported = true;

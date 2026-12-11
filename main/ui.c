@@ -77,29 +77,38 @@ static void banner_tapped(lv_event_t *e)
     hide_banner(NULL);
 }
 
+static void show_banner(const char *text, uint32_t color)
+{
+    lv_label_set_text(banner_text, text);
+    lv_obj_set_style_bg_color(banner_dot, lv_color_hex(color), 0);
+    lv_obj_set_style_border_color(banner, lv_color_hex(color), 0);
+    int w = 76 + ui_text_width(banner_text, text);
+    lv_obj_set_width(banner, w);
+    lv_obj_set_x(banner, (ui_width - w) / 2);
+    lv_obj_remove_flag(banner, LV_OBJ_FLAG_HIDDEN);
+    lv_timer_reset(banner_timer);
+    lv_timer_resume(banner_timer);
+}
+
 static void check_alerts(int day, int minute)
 {
     int stamp = day * 1440 + minute;
     if (stamp == alerted_stamp) return;
     const day_event_t *ev[max_day_events];
-    int n = events_on(day, ev, max_day_events);
-    for (int i = 0; i < n; ++i) {
-        int at = ev[i]->start - (ev[i]->alert == alert_10_min ? 10 : 0);
-        if (ev[i]->alert == alert_none || at != minute) continue;
-        char buf[64];
-        snprintf(buf, sizeof buf, "%s \xC2\xB7 %s", ev[i]->title,
-                 ev[i]->alert == alert_10_min ? "in 10 minutes" : "now");
-        lv_label_set_text(banner_text, buf);
-        lv_obj_set_style_bg_color(banner_dot, lv_color_hex(ev[i]->color), 0);
-        lv_obj_set_style_border_color(banner, lv_color_hex(ev[i]->color), 0);
-        int w = 76 + ui_text_width(banner_text, buf);
-        lv_obj_set_width(banner, w);
-        lv_obj_set_x(banner, (ui_width - w) / 2);
-        lv_obj_remove_flag(banner, LV_OBJ_FLAG_HIDDEN);
-        lv_timer_reset(banner_timer);
-        lv_timer_resume(banner_timer);
-        if (lv_screen_active() == night.screen) set_brightness(100);
-        break;
+    // Tomorrow too: an event just after midnight alerts before it.
+    for (int d = 0; d < 2; ++d) {
+        int n = events_on((day + d) % 7, ev, max_day_events);
+        for (int i = 0; i < n; ++i) {
+            int at = ev[i]->start - (ev[i]->alert == alert_10_min ? 10 : 0) + d * 1440;
+            if (ev[i]->alert == alert_none || at != minute) continue;
+            char buf[64];
+            snprintf(buf, sizeof buf, "%s \xC2\xB7 %s", ev[i]->title,
+                     ev[i]->alert == alert_10_min ? "in 10 minutes" : "now");
+            show_banner(buf, ev[i]->color);
+            if (lv_screen_active() == night.screen) set_brightness(100);
+            alerted_stamp = stamp;
+            return;
+        }
     }
     alerted_stamp = stamp;
 }
@@ -130,7 +139,8 @@ static void tick(lv_timer_t *timer)
         boot_picker = false;
         go_home();
     }
-    int minute = clock_minute(), day = clock_weekday();
+    int minute, day;
+    clock_now(&minute, &day);
     events_tick(day, minute);
     cal_poll();
     cal_screen_tick();
@@ -163,6 +173,15 @@ static void tick(lv_timer_t *timer)
             alarm_stamp = stamp;
             set_brightness(100);
         }
+    }
+    // An alarm that isn't waking the Nightstand (daytime, or another screen is
+    // open) shows as a banner instead.
+    if (alarm_on && minute == alarm_minute && alarm_stamp != day * 1440 + minute) {
+        alarm_stamp = day * 1440 + minute;
+        char t[16], buf[48];
+        snprintf(buf, sizeof buf, "Alarm \xC2\xB7 %s", clock_format_full(minute, t, sizeof t));
+        show_banner(buf, 0xFFB15C);
+        if (at_night) set_brightness(100);
     }
 
     face_t *f = nightstand_due(minute) ? &night : &faces[active];

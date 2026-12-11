@@ -540,7 +540,7 @@ static void wait_for_time(void)
 
 static void show_welcome(void)
 {
-    message_t m = { .icon = ic_wifi, .eyebrow = "WELCOME TO CLOCKLINE", .title = "Let's get your clock online",
+    message_t m = { .icon = ic_wifi, .eyebrow = "WELCOME TO LINEAL TIME", .title = "Let's get your clock online",
                     .sub = "It sets its own time over Wi-Fi and keeps it right, even after a power cut. "
                            "It takes about a minute.",
                     .action = { "Choose Wi-Fi network", NULL, "Set the time by hand instead" } };

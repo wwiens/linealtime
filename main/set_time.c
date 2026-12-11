@@ -238,7 +238,7 @@ static void open_common(bool alarm, bool allow_cancel)
     if (allow_cancel) lv_obj_remove_flag(cancel, LV_OBJ_FLAG_HIDDEN);
     else lv_obj_add_flag(cancel, LV_OBJ_FLAG_HIDDEN);
     lv_label_set_text(title, alarm ? "SET ALARM" : "SET TIME");
-    const char *n = alarm ? "Nightstand mode runs from 10 PM until 30 min after the alarm"
+    const char *n = alarm ? "Nightstand runs from 10 PM to 30 min after a morning alarm"
                           : "Manual time \xC2\xB7 pick today's weekday below";
     lv_label_set_text(note, n);
     lv_obj_set_x(note, area_x + area_w - ui_text_width(note, n));

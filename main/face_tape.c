@@ -12,6 +12,7 @@ enum { paper_y = 150, paper_h = 180, spacing = 300, anchor = 1460, stamps = 8, t
 
 static lv_obj_t *scr, *track, *labels[stamps], *ticks[stamps], *cursor, *date_l, *part_l;
 static int shown_minute = -1, typed;
+static bool shown_24h;
 static char newest[16];
 static lv_timer_t *typer;
 
@@ -65,7 +66,8 @@ static void update(int minute, int second, bool changed)
     else lv_obj_remove_flag(cursor, LV_OBJ_FLAG_HIDDEN);
     if (!changed) return;
     bool animate = lv_screen_active() == scr && shown_minute >= 0 && (minute - shown_minute + 1440) % 1440 == 1;
-    if (minute != shown_minute) {
+    if (minute != shown_minute || clock_24h != shown_24h) {  // the stamps follow 12/24-hour too
+        shown_24h = clock_24h;
         fill(minute);
         if (animate) {
             // Advance the ribbon one stamp, then type the new time.

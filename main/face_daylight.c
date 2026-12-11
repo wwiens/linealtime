@@ -4,8 +4,10 @@
 #include "fonts/fonts.h"
 #include <stdio.h>
 
-// Without a date or location the sun times are fixed; edit them here.
-enum { sunrise = 7 * 60 + 12, sunset = 16 * 60 + 45 };
+// Today's sun times for the chosen time zone's city (see sky.c); the band is
+// repainted when they change.
+static int sunrise = 6 * 60 + 30, sunset = 18 * 60 + 30, painted_rise = -1, painted_set = -1;
+static lv_obj_t *canvas;
 
 enum {
     left = 64, right = 1856, span_w = right - left,
@@ -15,7 +17,7 @@ enum {
 enum { bg = 0x0A0D14, text = 0xEEF1F6, sub = 0x8C94A6, label_c = 0xD4D9E3, hour_c = 0x7F889B,
        sun_c = 0xF4C978 };
 
-static lv_obj_t *phrase, *date_l, *time_l, *shade, *now_line, *ev_layer, *band_ev, *sun_layer;
+static lv_obj_t *phrase, *date_l, *time_l, *shade, *now_line, *ev_layer, *band_ev, *sun_layer, *band_clip;
 static int built_version = -1, built_day = -1;
 
 static int x_for(int minute)
@@ -25,16 +27,25 @@ static int x_for(int minute)
 
 typedef struct { int minute; uint32_t color; } stop_t;
 
-static void paint_band(lv_obj_t *canvas)
+static void paint_band(void)
 {
     // The design's CSS gradient, with stops in minutes of the day.
     const int sr = sunrise, ss = sunset, mid = (sunrise + sunset) / 2;
-    const stop_t stops[] = {
+    stop_t stops[] = {
         { 0, 0x0B1530 }, { sr - 96, 0x101C3E }, { sr, 0xE38E7B }, { sr + 84, 0xA9CFEF },
         { mid, 0xC7E4FA }, { ss - 96, 0xA9CFEF }, { ss - 24, 0xF1C06A }, { ss, 0xDB6F58 },
         { ss + 60, 0x4A3A7A }, { ss + 132, 0x101C3E }, { 1440, 0x0B1530 },
     };
     const int nstops = sizeof stops / sizeof stops[0];
+    // Short days and late sunsets squeeze the stops: keep them in order and in the day.
+    for (int i = 0; i < nstops; ++i) {
+        int lo = i ? stops[i - 1].minute : 0;
+        if (stops[i].minute < lo) stops[i].minute = lo;
+        if (stops[i].minute > 1440) stops[i].minute = 1440;
+    }
+    stops[nstops - 1].minute = 1440;
+    painted_rise = sunrise;
+    painted_set = sunset;
     for (int x = 0; x < span_w; ++x) {
         int m = x * 1440 / span_w;
         int i = 0;
@@ -104,9 +115,11 @@ static void rebuild(int minute)
     int n = events_on(day, ev, max_day_events);
     lv_obj_clean(ev_layer);
     lv_obj_clean(band_ev);
-    lv_obj_clean(sun_layer);  // re-made so 12/24-hour changes show
+    lv_obj_clean(sun_layer);  // re-made so 12/24-hour and sun time changes show
     sun_label(sun_layer, sunrise, "Sunrise");
     sun_label(sun_layer, sunset, "Sunset");
+    lv_obj_t *rows[max_day_events], *texts[max_day_events];
+    int anchor[max_day_events];
     for (int i = 0; i < n; ++i) {
         int x = x_for(ev[i]->start), w = x_for(ev[i]->end) - x;
         lv_obj_t *blk = ui_box(band_ev, x, 0, w, band_h, 0xFFFFFF, 0);
@@ -116,14 +129,16 @@ static void rebuild(int minute)
         lv_obj_set_style_border_color(blk, lv_color_hex(0xFFFFFF), 0);
         lv_obj_set_style_border_opa(blk, 179, 0);
 
-        lv_obj_t *row = ui_layer(ev_layer);
-        lv_obj_set_size(row, 400, font_inter_18.line_height);
-        lv_obj_set_pos(row, left + x, labels_bottom - font_inter_18.line_height);
+        lv_obj_t *row = rows[i] = ui_layer(ev_layer);
+        lv_obj_set_size(row, LV_SIZE_CONTENT, font_inter_18.line_height);
+        anchor[i] = left + x;
+        lv_obj_set_pos(row, anchor[i], labels_bottom - font_inter_18.line_height);
         ui_box(row, 0, (font_inter_18.line_height - 10) / 2, 10, 10, 0xFFFFFF, LV_RADIUS_CIRCLE);
-        lv_obj_t *l = ui_label(row, &font_inter_18, label_c, 0, ev[i]->title);
+        lv_obj_t *l = texts[i] = ui_label(row, &font_inter_18, label_c, 0, ev[i]->title);
         lv_obj_set_x(l, 18);
         lv_obj_set_user_data(row, (void *)(intptr_t)ev[i]->end);
     }
+    ui_spread_labels(rows, texts, anchor, n, 18, right, 16);
     built_version = events_version;
     built_day = day;
 }
@@ -132,6 +147,12 @@ static void update(int minute, int second, bool changed)
 {
     (void)second;
     if (!changed) return;
+    sky_sun_times(&sunrise, &sunset);  // the date or the time zone may have changed
+    if (sunrise != painted_rise || sunset != painted_set) {
+        paint_band();
+        lv_obj_invalidate(band_clip);
+        built_version = -1;  // move the sunrise and sunset labels too
+    }
     if (built_version != events_version || built_day != clock_weekday()) rebuild(minute);
 
     uint32_t cnt = lv_obj_get_child_count(ev_layer);
@@ -173,13 +194,14 @@ face_t daylight_create(void)
     ev_layer = ui_layer(scr);
 
     // The band: a painted gradient inside a rounded clip.
-    lv_obj_t *clip = ui_box(scr, left, band_top, span_w, band_h, 0x0B1530, 22);
+    lv_obj_t *clip = band_clip = ui_box(scr, left, band_top, span_w, band_h, 0x0B1530, 22);
     lv_obj_set_style_clip_corner(clip, true, 0);
-    lv_obj_t *canvas = lv_canvas_create(clip);
+    canvas = lv_canvas_create(clip);
     lv_obj_remove_flag(canvas, LV_OBJ_FLAG_CLICKABLE);
     lv_draw_buf_t *buf = lv_draw_buf_create(span_w, band_h, LV_COLOR_FORMAT_RGB565, 0);
     lv_canvas_set_draw_buf(canvas, buf);
-    paint_band(canvas);
+    sky_sun_times(&sunrise, &sunset);
+    paint_band();
     shade = ui_box(clip, 0, 0, 0, band_h, 0x06080D, 0);
     lv_obj_set_style_bg_opa(shade, 140, 0);
     band_ev = ui_layer(clip);

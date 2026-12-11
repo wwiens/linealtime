@@ -15,6 +15,8 @@
 #include "esp_sntp.h"
 #include "esp_timer.h"
 #include "esp_wifi.h"
+#include "freertos/FreeRTOS.h"
+#include "freertos/semphr.h"
 #include "sdkconfig.h"
 
 static const char *tag = "net";
@@ -33,6 +35,8 @@ static volatile int scan_count = -1;    // -1 while scanning
 static net_ap_t scan_list[net_ap_max];
 static int attempts;
 static esp_timer_handle_t retry_timer;
+// Keeps a retry of the saved network from landing in the middle of a join.
+static SemaphoreHandle_t join_lock;
 static bool loaded;
 
 static void load_saved(void)
@@ -62,7 +66,10 @@ static void connect_to(const saved_wifi_t *w)
 static void retry(void *arg)
 {
     (void)arg;
+    if (!join_lock) return;
+    xSemaphoreTake(join_lock, portMAX_DELAY);
     if (!joining && !scanning && saved.ssid[0] && status != net_connected) connect_to(&saved);
+    xSemaphoreGive(join_lock);
 }
 
 static bool password_problem(int reason)
@@ -157,6 +164,14 @@ static void on_event(void *arg, esp_event_base_t base, int32_t id, void *data)
     } else if (base == IP_EVENT && id == IP_EVENT_STA_GOT_IP) {
         ip_event_got_ip_t *ip = data;
         ESP_LOGI(tag, "Wi-Fi connected, IP " IPSTR, IP2STR(&ip->ip_info.ip));
+        wifi_ap_record_t ap;
+        if (joining && esp_wifi_sta_get_ap_info(&ap) == ESP_OK && strcmp((const char *)ap.ssid, trying.ssid)) {
+            // Still on the old network: the new one hasn't been proven yet.
+            ESP_LOGW(tag, "Connected to \"%s\" while joining \"%s\"; trying again", (const char *)ap.ssid, trying.ssid);
+            esp_wifi_disconnect();
+            connect_to(&trying);
+            return;
+        }
         if (joining) {  // the new network works: keep it
             saved = trying;
             saved.version = 1;
@@ -198,6 +213,7 @@ void net_start(void)
     }
     cp_update_check();  // restarts if it installs new Wi-Fi chip firmware
     esp_wifi_set_storage(WIFI_STORAGE_RAM);  // we keep the network ourselves
+    join_lock = xSemaphoreCreateMutex();
     const esp_timer_create_args_t targs = { .callback = retry, .name = "wifi_retry" };
     esp_timer_create(&targs, &retry_timer);
     ESP_ERROR_CHECK(esp_event_handler_register(WIFI_EVENT, ESP_EVENT_ANY_ID, on_event, NULL));
@@ -205,7 +221,7 @@ void net_start(void)
 
     // Network time is set up here and started when Wi-Fi has an address
     // (see on_event); after that it re-syncs every hour.
-    esp_sntp_config_t sntp = ESP_NETIF_SNTP_DEFAULT_CONFIG(CONFIG_CLOCKLINE_NTP_SERVER);
+    esp_sntp_config_t sntp = ESP_NETIF_SNTP_DEFAULT_CONFIG(CONFIG_LINEALTIME_NTP_SERVER);
     sntp.start = false;
     sntp.sync_cb = on_sync;
     esp_netif_sntp_init(&sntp);
@@ -275,6 +291,7 @@ void net_join(const char *ssid, const char *password)
     memset(&trying, 0, sizeof trying);
     snprintf(trying.ssid, sizeof trying.ssid, "%s", ssid);
     snprintf(trying.password, sizeof trying.password, "%s", password ? password : "");
+    xSemaphoreTake(join_lock, portMAX_DELAY);
     esp_timer_stop(retry_timer);
     attempts = 0;
     joining = true;
@@ -282,6 +299,7 @@ void net_join(const char *ssid, const char *password)
     ESP_LOGI(tag, "Joining \"%s\"", trying.ssid);
     esp_wifi_disconnect();
     connect_to(&trying);
+    xSemaphoreGive(join_lock);
 }
 
 void net_forget(void)

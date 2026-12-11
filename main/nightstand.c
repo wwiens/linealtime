@@ -10,9 +10,11 @@ enum { red = 0xD9574A, dim_line = 0x2A0A08, progress_c = 0x7A2119, mark_c = 0x6E
 
 static lv_obj_t *progress, *alarm_tick, *alarm_row, *alarm_l, *dot, *time_l, *footer;
 
+// Minutes from the evening before: the night can run past noon (an 11:59 alarm
+// ends it at 12:29), so only times before the line's start belong to tomorrow.
 static int night_minute(int minute)
 {
-    return minute < 12 * 60 ? minute + 1440 : minute;
+    return minute < start ? minute + 1440 : minute;
 }
 
 static int x_for(int m)
@@ -85,7 +87,9 @@ static void update(int minute, int second, bool changed)
         lv_obj_set_width(alarm_row, w);
         lv_obj_set_x(alarm_row, ax - w / 2);
         // The big time sits over the alarm when they meet; hide the label then.
-        if (ax - x < 160 && x - ax < 160) lv_obj_add_flag(alarm_row, LV_OBJ_FLAG_HIDDEN);
+        // An alarm later than the line's end has no place on it.
+        if ((ax - x < 160 && x - ax < 160) || am > end) lv_obj_add_flag(alarm_row, LV_OBJ_FLAG_HIDDEN);
+        if (am > end) lv_obj_add_flag(alarm_tick, LV_OBJ_FLAG_HIDDEN);
         int left_min = am - now;
         if (left_min > 0) {
             char d[16];

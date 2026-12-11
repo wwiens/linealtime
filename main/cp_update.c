@@ -10,7 +10,10 @@
 
 #include <inttypes.h>
 #include <stdio.h>
+#include "ui.h"
 #include "esp_log.h"
+#include "esp_ota_ops.h"
+#include "esp_rom_crc.h"
 #include "esp_system.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
@@ -31,6 +34,7 @@ const char *cp_update_version(void)
 extern const uint8_t cp_image_start[] asm("_binary_coprocessor_bin_start");
 extern const uint8_t cp_image_end[] asm("_binary_coprocessor_bin_end");
 static void install(eh_host_coprocessor_fwver_t v, esp_err_t err);
+static bool deferred;  // waiting for this version to be confirmed
 #endif
 
 void cp_update_check(void)
@@ -42,13 +46,57 @@ void cp_update_check(void)
     unsigned host_major = ESP_HOSTED_VERSION_MAJOR_1, host_minor = ESP_HOSTED_VERSION_MINOR_1;
     if (err == ESP_OK && v.major1 == host_major && v.minor1 == host_minor) {
         ESP_LOGI(tag, "Wi-Fi chip firmware %s matches", version);
+#ifdef CP_UPDATE_IMAGE
+        uint32_t none = 0, tried = 0;
+        if (storage_load("cp_tried", &tried, sizeof tried) && tried) storage_save("cp_tried", &none, sizeof none);
+#endif
         return;
     }
 #ifdef CP_UPDATE_IMAGE
+    // A version on trial must not restart (the bootloader would take that as a
+    // failure and go back): install once it has been confirmed.
+    const esp_partition_t *running = esp_ota_get_running_partition();
+    esp_ota_img_states_t st;
+    if (esp_ota_get_state_partition(running, &st) == ESP_OK && st == ESP_OTA_IMG_PENDING_VERIFY) {
+        ESP_LOGW(tag, "Wi-Fi chip firmware is %s; installing it once this version is confirmed",
+                 version[0] ? version : "unknown");
+        deferred = true;
+        return;
+    }
+    // Try each image once: if the chip still doesn't match after installing
+    // it, installing it again would only restart the clock over and over.
+    uint32_t crc = esp_rom_crc32_le(0, cp_image_start, (uint32_t)(cp_image_end - cp_image_start)) | 1, tried = 0;
+    if (storage_load("cp_tried", &tried, sizeof tried) && tried == crc) {
+        ESP_LOGE(tag, "Wi-Fi chip firmware is %s after installing %u.%u; not trying again",
+                 version[0] ? version : "unknown", host_major, host_minor);
+        return;
+    }
+    storage_save("cp_tried", &crc, sizeof crc);
     install(v, err);
+    // Back here only if the install failed without restarting: try again next start.
+    uint32_t none = 0;
+    storage_save("cp_tried", &none, sizeof none);
 #else
     ESP_LOGW(tag, "Wi-Fi chip firmware is %s, not %u.%u: see cpfw/README.md", version[0] ? version : "unknown",
              host_major, host_minor);
+#endif
+}
+
+#ifdef CP_UPDATE_IMAGE
+static void install_later(void *arg)
+{
+    (void)arg;
+    cp_update_check();  // restarts if it installs
+    vTaskDelete(NULL);
+}
+#endif
+
+void cp_update_confirmed(void)
+{
+#ifdef CP_UPDATE_IMAGE
+    if (!deferred) return;
+    deferred = false;
+    xTaskCreate(install_later, "cp_update", 4096, NULL, 5, NULL);
 #endif
 }
 

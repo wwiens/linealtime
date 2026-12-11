@@ -1,4 +1,4 @@
-// Preview harness: runs the Clockline UI against LVGL on a desktop computer,
+// Preview harness: runs the Lineal Time UI against LVGL on a desktop computer,
 // simulates touches and writes each screen as a raw RGB565 frame.
 #include "ui.h"
 #include <stdio.h>
@@ -280,6 +280,12 @@ int main(int argc, char **argv)
     set_clock(15 * 60 + 5);
     run(3);
     dump("19_alert_banner");
+    // An afternoon alarm (outside the Nightstand's hours) shows as a banner.
+    alarm_on = true;
+    alarm_minute = 16 * 60;
+    set_clock(16 * 60);
+    run(3);
+    dump("19b_alarm_daytime");
     // FACES_AT="345,1020": also draw the newer faces at those minutes of day.
     const char *at = getenv("FACES_AT");
     for (; at && *at; at = strchr(at, ',') ? strchr(at, ',') + 1 : "") {

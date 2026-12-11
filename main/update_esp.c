@@ -13,6 +13,7 @@
 // goes back itself.
 #include "ui.h"
 #include "cp_update.h"
+#include "http_guard.h"
 #include <stdio.h>
 #include <string.h>
 #include "esp_app_desc.h"
@@ -76,6 +77,7 @@ void update_tick(void)
         pending = false;
         snprintf(note, sizeof note, "Updated over Wi-Fi \xC2\xB7 working");
         ESP_LOGI(tag, "New version confirmed");
+        cp_update_confirmed();  // Wi-Fi chip firmware that waited for this
     } else if (up > give_up_after_us) {
         ESP_LOGW(tag, "New version can't rejoin Wi-Fi; going back to the previous one");
         esp_ota_mark_app_invalid_rollback_and_reboot();
@@ -128,21 +130,21 @@ static esp_err_t page(httpd_req_t *r)
     char buf[160];
     httpd_resp_send_chunk(r,
         "<!doctype html><meta name=viewport content='width=device-width,initial-scale=1'>"
-        "<title>Clockline software</title><style>"
+        "<title>Lineal Time software</title><style>"
         "body{font:16px/1.5 -apple-system,system-ui,sans-serif;background:#0b0b0d;color:#f2f3f5;margin:0;padding:32px}"
         "main{max-width:560px;margin:auto}h1{font-size:15px;letter-spacing:4px;color:#8e929c;font-weight:500}"
         ".card{background:#141519;border:1px solid #2a2c33;border-radius:16px;padding:24px;margin:16px 0}"
         "button{font:inherit;font-weight:600;background:#ffb15c;color:#2a1a08;border:0;border-radius:12px;"
         "padding:12px 24px;margin-top:16px}button:disabled{opacity:.4}"
         ".muted{color:#8e929c}#msg{margin-top:16px;min-height:1.5em}progress{width:100%;margin-top:16px}"
-        "code{background:#1d1f25;padding:2px 6px;border-radius:6px}</style><main><h1>CLOCKLINE SOFTWARE</h1>"
+        "code{background:#1d1f25;padding:2px 6px;border-radius:6px}</style><main><h1>LINEAL TIME SOFTWARE</h1>"
         "<div class=card>", HTTPD_RESP_USE_STRLEN);
     snprintf(buf, sizeof buf, "<b>This clock runs %.32s</b><div class=muted>Built %s</div></div>", update_version(),
              update_built());
     httpd_resp_send_chunk(r, buf, HTTPD_RESP_USE_STRLEN);
     httpd_resp_send_chunk(r,
         "<div class=card><b>Install a new version</b>"
-        "<p class=muted>Choose the firmware file, <code>build/clockline.bin</code>. The clock checks it, "
+        "<p class=muted>Choose the firmware file, <code>build/linealtime.bin</code>. The clock checks it, "
         "installs it and restarts. If the new version doesn't work, it goes back to this one.</p>"
         "<input type=file id=f accept='.bin'><br><button id=go disabled>Install</button>"
         "<progress id=p max=100 value=0 hidden></progress><div id=msg></div></div></main><script>"
@@ -197,11 +199,20 @@ static esp_err_t upload(httpd_req_t *r)
         httpd_resp_set_type(r, "text/plain; charset=utf-8");
         return httpd_resp_sendstr(r, "Already installed. The clock is restarting.");
     }
+    // The page sends the file as application/octet-stream, which a browser
+    // won't send to another site without asking it first.
+    char type[32] = "";
+    httpd_req_get_hdr_value_str(r, "Content-Type", type, sizeof type);
+    if (!http_from_this_clock(r) || strcmp(type, "application/octet-stream")) {
+        httpd_resp_set_status(r, "403 Forbidden");
+        httpd_resp_set_type(r, "text/plain; charset=utf-8");
+        return httpd_resp_sendstr(r, "Send the file from the clock's own page or tools/send_update.sh.");
+    }
     const esp_partition_t *slot = esp_ota_get_next_update_partition(NULL);
     int len = (int)r->content_len;
     if (!slot) return fail(r, 0, "This clock has no room for updates. Flash it over USB once.");
     if (len <= 0) return fail(r, 0, "Send the firmware file as the body of the request.");
-    if (len > (int)slot->size) return fail(r, 0, "That file is too big to be Clockline firmware.");
+    if (len > (int)slot->size) return fail(r, 0, "That file is too big to be Lineal Time firmware.");
 
     enum { chunk = 4096 };
     char *buf = malloc(chunk);
@@ -219,10 +230,11 @@ static esp_err_t upload(httpd_req_t *r)
     bool ours = n >= (int)(sizeof *ih + sizeof(esp_image_segment_header_t) + sizeof *ad) &&
                 ih->magic == ESP_IMAGE_HEADER_MAGIC && ih->chip_id == CONFIG_IDF_FIRMWARE_CHIP_ID &&
                 ad->magic_word == ESP_APP_DESC_MAGIC_WORD &&
-                !strncmp(ad->project_name, esp_app_get_description()->project_name, sizeof ad->project_name);
+                (!strncmp(ad->project_name, esp_app_get_description()->project_name, sizeof ad->project_name) ||
+                 !strncmp(ad->project_name, "clockline", sizeof ad->project_name));  // the project's old name
     if (!ours) {
         free(buf);
-        return fail(r, 0, "That file isn't Clockline firmware for this board.");
+        return fail(r, 0, "That file isn't Lineal Time firmware for this board.");
     }
     char version[33];
     snprintf(version, sizeof version, "%.32s", ad->version);
@@ -274,7 +286,8 @@ bool update_server_start(char *address, int size)
     esp_netif_ip_info_t ip;
     if (!netif || esp_netif_get_ip_info(netif, &ip) != ESP_OK || !ip.ip.addr) return false;
     snprintf(address, size, "http://" IPSTR, IP2STR(&ip.ip));
-    if (state != update_installed) state = update_waiting;
+    stop_wanted = false;  // open again: keep serving
+    if (state != update_installed && state != update_receiving) state = update_waiting;
     if (server) return true;
     httpd_config_t cfg = HTTPD_DEFAULT_CONFIG();
     cfg.stack_size = 6144;
