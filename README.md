@@ -24,6 +24,7 @@ The UI is written in C with [LVGL 9.3](https://lvgl.io). You can also render eve
 - [Preview without hardware](#preview-without-hardware)
 - [How the code is organised](#how-the-code-is-organised)
 - [Credits](#credits)
+- [License](#license)
 
 ## The faces
 
@@ -221,3 +222,7 @@ Everything under `main/` is shared by the ESP32 build, the Pi build and the prev
 
 - [LVGL](https://lvgl.io) draws everything. The ESP32 build uses [ESP-IDF](https://github.com/espressif/esp-idf), Waveshare's [board support package](https://components.espressif.com/components/waveshare/esp32_p4_platform) and Espressif's [ESP-Hosted](https://github.com/espressif/esp-hosted-mcu) for Wi-Fi.
 - Fonts: Barlow Condensed, Jost, Inter, Fraunces and Special Elite from Google Fonts (SIL Open Font License), converted with [lv_font_conv](https://github.com/lvgl/lv_font_conv). Each font file's header has the settings used.
+
+## License
+
+Lineal Time is released under the [MIT License](LICENSE). The fonts in `main/fonts/` keep their own SIL Open Font License, and the libraries it builds on keep theirs.
